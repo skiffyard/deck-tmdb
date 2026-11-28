@@ -1,6 +1,6 @@
 [package]
-name = "@deckyard/tmdb"
-version = "0.3.0"
+name = "@skiffyard/tmdb"
+version = "0.4.0"
 description = "A typed client for The Movie Database: v4 auth, accounts and lists over the full v3 catalogue"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
@@ -15,9 +15,9 @@ capabilities = ["net"]
 keywords = ["tmdb", "movies", "television", "rest", "api"]
 
 [package.urls]
-deck = "https://raw.githubusercontent.com/deckyard/deck-tmdb/main/deck.toml"
-homepage = "https://github.com/deckyard/deck-tmdb"
-manual = "https://deckyard.github.io/deck-tmdb/"
+deck = "https://raw.githubusercontent.com/skiffyard/deck-tmdb/main/deck.toml"
+homepage = "https://github.com/skiffyard/deck-tmdb"
+manual = "https://skiffyard.github.io/deck-tmdb/"
 
 [engines]
 # The floor every source file in this repository declares in its own header
