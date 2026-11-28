@@ -1,12 +1,12 @@
-# @deckyard/tmdb
+# @skiffyard/tmdb
 
 A typed Jennifer client for [The Movie Database™](https://www.themoviedb.org).
 
-This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+This deck is part of [Skiffyard](https://github.com/skiffyard), small community decks for [Jennifer](https://jennifer-lang.dev/).
 
 ```jennifer
 use io;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.clientFromEnv();
 def hits as tmdb.MoviePage init tmdb.searchMovies($c, "blade runner", 1);

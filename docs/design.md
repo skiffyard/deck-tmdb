@@ -5,7 +5,7 @@
 
 ## Scope
 
-`@deckyard/tmdb` is a typed client for The Movie Database™ API: the v3
+`@skiffyard/tmdb` is a typed client for The Movie Database™ API: the v3
 catalogue (search, discovery, films, series, seasons, episodes, people,
 collections, companies, networks, keywords, reviews, images, videos, watch
 providers, trending, change feeds, lookups by external id) and v4 user

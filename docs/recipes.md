@@ -12,7 +12,7 @@ TMDB_ACCESS_TOKEN=eyJ... jennifer run recipe.j
 #!/usr/bin/env -S jennifer run
 use io;
 use strings;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.clientFromEnv();
 def cfg as tmdb.Configuration init tmdb.configuration($c);
@@ -62,7 +62,7 @@ if (len($here.flatrate) > 0) {
 ```jennifer
 #!/usr/bin/env -S jennifer run
 use io;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.withRegion(tmdb.clientFromEnv(), "DE");
 
@@ -84,7 +84,7 @@ for (def m in tmdb.discoverMoviesAll($c, $f, 2)) {
 ```jennifer
 #!/usr/bin/env -S jennifer run
 use io;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.clientFromEnv();
 
@@ -113,7 +113,7 @@ for (def entry in $series.seasons) {
 #!/usr/bin/env -S jennifer run
 use io;
 use lists;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.clientFromEnv();
 
@@ -149,7 +149,7 @@ for (def y in lists.reverse(lists.sort($years))) {
 ```jennifer
 #!/usr/bin/env -S jennifer run
 use io;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.clientFromEnv();
 
@@ -174,7 +174,7 @@ for (def id in ["tt0076759", "tt0903747", "nm0000158"]) {
 ```jennifer
 #!/usr/bin/env -S jennifer run
 use io;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.clientFromEnv();
 
@@ -222,7 +222,7 @@ func countSucceeded(answer as tmdb.ItemsResponse) {
 ```jennifer
 #!/usr/bin/env -S jennifer run
 use io;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.withBackoff(tmdb.withRetries(tmdb.clientFromEnv(), 5), 2000);
 

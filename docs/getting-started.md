@@ -3,15 +3,15 @@
 ## Install
 
 ```sh
-jvc add @deckyard/tmdb
+jvc add @skiffyard/tmdb
 ```
 
-This vendors the deck to `vendor/deckyard/tmdb/`. Without `jvc`, unpack the
-`src/` subtree of a release archive (`deckyard-tmdb-<version>.tar.gz`) there.
+This vendors the deck to `vendor/skiffyard/tmdb/`. Without `jvc`, unpack the
+`src/` subtree of a release archive (`skiffyard-tmdb-<version>.tar.gz`) there.
 Then import it:
 
 ```jennifer
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 ```
 
 From a checkout, import the file directly:
@@ -88,7 +88,7 @@ $c = tmdb.withBackoff($c, 1000);       # ms; 0 restores 500
 
 ```jennifer
 use io;
-import "@deckyard/tmdb/" as tmdb;
+import "@skiffyard/tmdb/" as tmdb;
 
 def c as tmdb.Client init tmdb.clientFromEnv();
 def film as tmdb.Movie init tmdb.movie($c, 550);

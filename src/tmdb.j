@@ -42,7 +42,7 @@
  * @see https://developer.themoviedb.org/v4/reference/getting-started
  * @see https://developer.themoviedb.org/docs/getting-started
  * @example
- *   import "@deckyard/tmdb/" as tmdb;
+ *   import "@skiffyard/tmdb/" as tmdb;
  *
  *   def c as tmdb.Client init tmdb.clientFromEnv();
  *   def hits as tmdb.MoviePage init tmdb.searchMovies($c, "blade runner", 1);
