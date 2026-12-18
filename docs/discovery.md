@@ -86,8 +86,8 @@ $f = tmdb.runningBetween($f, 0, 100);                        # minutes; 0 = no b
 `releasedBetween` throws when both ends are empty or the window is inverted.
 Films filter on the primary release date, series on the first-air date.
 
-Set a vote floor with `ratedAtLeast`: a title with one ten-star vote averages
-10. A few hundred votes removes the noise; a few thousand leaves the
+Set a vote floor with `withMinVotes` alongside `ratedAtLeast`: a title with
+one ten-star vote averages 10. A few hundred votes removes the noise; a few thousand leaves the
 well-known titles.
 
 ### Language and origin

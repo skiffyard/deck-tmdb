@@ -6,7 +6,7 @@ bad argument, a timeout and a refusal from the server:
 ```jennifer
 export def struct TmdbError {
     kind as string,       # always "tmdb"
-    message as string,    # "tmdb: ..."
+    message as string,    # "GET https://api.themoviedb.org/3/movie/550 failed: ..."
     status as int,        # the HTTP status of a refusal, else 0
     statusCode as int     # TMDB's own status_code, else 0
 };

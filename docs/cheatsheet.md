@@ -455,7 +455,7 @@ A streaming, rental or purchase service.
 
 | field | meaning |
 | --- | --- |
-| `providerId as int` | the provider id, as used by `withWatchProviders` |
+| `providerId as int` | the provider id, as used by `availableOn` |
 | `providerName as string` | the service's name, e.g. "Netflix" |
 | `logoPath as string` | an image path for `logoUrl` |
 | `displayPriority as int` | TMDB's suggested ordering, lower first |

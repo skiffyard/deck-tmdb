@@ -9,8 +9,9 @@ A typed [Jennifer](https://jennifer-lang.dev) client for
 API generations: the v3 catalogue (search, discovery, films, series, people,
 images, watch providers) and v4 user authentication, accounts and custom
 lists. Replies are folded into structs, arguments are checked before the
-request, and every failure is a `TmdbError` (kind `"tmdb"`, with the HTTP
-`status` and TMDB™'s `statusCode`).
+request, and a failure is a `TmdbError` (kind `"tmdb"`, with the HTTP
+`status` and TMDB™'s `statusCode`), except a reply over the size cap (kind
+`"limit"`) and a network failure (`net.NetError`, kind `"net"`).
 
 This deck is part of [Skiffyard](https://github.com/skiffyard), small community decks for [Jennifer](https://jennifer-lang.dev/).
 
@@ -23,7 +24,7 @@ jvc add @skiffyard/tmdb
 Or unpack `src/` from a release archive (`skiffyard-tmdb-<version>.tar.gz`) into
 `vendor/skiffyard/tmdb/`.
 
-Requires Jennifer 0.28.0 or newer and the default `jennifer` binary: the deck
+Requires Jennifer 0.29.0 or newer and the default `jennifer` binary: the deck
 declares the `net` capability, which `jennifer-tiny` lacks.
 
 ## Example
