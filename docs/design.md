@@ -101,7 +101,7 @@ Not in scope:
 
 ## Testing and validation
 
-- Network-free overlays (243 tests) cover builders, argument checks, headers,
+- Network-free overlays (244 tests) cover builders, argument checks, headers,
   query strings, the verbose transcript, error interpretation, the discover
   translation table, URL building and every JSON fold, fed with reply bodies
   taken from TMDB's documentation and kept inline in the overlays.
@@ -121,9 +121,9 @@ Not in scope:
 
 ## Dependencies on the interpreter
 
-- Floor `jennifer >=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms), the release that carries every library and
-  module the deck uses; the default binary for the verbs (`jennifer-tiny`
-  stubs `net`).
+- Floor `jennifer >=0.29.0`, for the declared return types of the exported
+  functions. It needs the default binary for the verbs (`jennifer-tiny` stubs
+  `net`).
 - The bundled `rest`, `http` (options, retries, size cap) and `uri` modules.
 - Thrown structs classified by kind (`jennifer` `6abf345`, the error-struct
   work of M28.51 to M28.57), and transport failures as `net.NetError`
