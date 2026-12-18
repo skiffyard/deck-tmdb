@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the entity structs both API generations share, and their folds.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -576,7 +576,7 @@ export def struct ReviewPage {
 /**
  * A streaming, rental or purchase service.
  *
- * @field providerId {int} the provider id, as used by `withWatchProviders`
+ * @field providerId {int} the provider id, as used by `availableOn`
  * @field providerName {string} the service's name, e.g. "Netflix"
  * @field logoPath {string} an image path for `logoUrl`
  * @field displayPriority {int} TMDB's suggested ordering, lower first
@@ -677,7 +677,7 @@ export def struct StatusResponse {
  * @return {string} "female", "male", "non-binary", or "unknown" for 0 and
  *                  any other code
  */
-export func genderName(gender as int) {
+export func genderName(gender as int) as string {
     match ($gender) {
         when 1 { return "female"; }
         when 2 { return "male"; }
@@ -704,7 +704,7 @@ export func genderName(gender as int) {
  *       $hits = tmdb.searchMovies($c, "alien", $p);
  *   }
  */
-export func morePages(page as int, totalPages as int) {
+export func morePages(page as int, totalPages as int) as bool {
     if ($page >= MAX_PAGE) {
         return false;
     }
@@ -717,7 +717,7 @@ export func morePages(page as int, totalPages as int) {
  * @param item {MediaItem} the row
  * @return {bool} true when `kind` is `MediaKind.Movie`
  */
-export func isMovie(item as MediaItem) {
+export func isMovie(item as MediaItem) as bool {
     return $item.kind == MediaKind.Movie;
 }
 
@@ -727,7 +727,7 @@ export func isMovie(item as MediaItem) {
  * @param item {MediaItem} the row
  * @return {bool} true when `kind` is `MediaKind.Show`
  */
-export func isShow(item as MediaItem) {
+export func isShow(item as MediaItem) as bool {
     return $item.kind == MediaKind.Show;
 }
 
@@ -737,7 +737,7 @@ export func isShow(item as MediaItem) {
  * @param item {MediaItem} the row
  * @return {bool} true when `kind` is `MediaKind.Person`
  */
-export func isPerson(item as MediaItem) {
+export func isPerson(item as MediaItem) as bool {
     return $item.kind == MediaKind.Person;
 }
 
@@ -747,7 +747,7 @@ export func isPerson(item as MediaItem) {
  * @param items {list of MediaItem} the mixed rows
  * @return {list of MediaItem} the rows whose `kind` is `Movie`
  */
-export func onlyMovies(items as list of MediaItem) {
+export func onlyMovies(items as list of MediaItem) as list of MediaItem {
     return ofKind($items, MediaKind.Movie);
 }
 
@@ -757,7 +757,7 @@ export func onlyMovies(items as list of MediaItem) {
  * @param items {list of MediaItem} the mixed rows
  * @return {list of MediaItem} the rows whose `kind` is `Show`
  */
-export func onlyShows(items as list of MediaItem) {
+export func onlyShows(items as list of MediaItem) as list of MediaItem {
     return ofKind($items, MediaKind.Show);
 }
 
@@ -767,7 +767,7 @@ export func onlyShows(items as list of MediaItem) {
  * @param items {list of MediaItem} the mixed rows
  * @return {list of MediaItem} the rows whose `kind` is `Person`
  */
-export func onlyPeople(items as list of MediaItem) {
+export func onlyPeople(items as list of MediaItem) as list of MediaItem {
     return ofKind($items, MediaKind.Person);
 }
 
@@ -783,7 +783,7 @@ export func onlyPeople(items as list of MediaItem) {
  *   def names as map of string to string init tmdb.genreIndex(tmdb.movieGenres($c));
  *   io.printf("%s\n", $names[convert.toString($m.genreIds[0])]);
  */
-export func genreIndex(genres as list of Genre) {
+export func genreIndex(genres as list of Genre) as map of string to string {
     def index as map of string to string init {};
     for (def g in $genres) {
         $index[convert.toString($g.id)] = $g.name;
@@ -798,7 +798,7 @@ export func genreIndex(genres as list of Genre) {
  * @param ids {list of int} the row's `genreIds`
  * @return {list of string} the names, skipping ids the index does not know
  */
-export func genreNames(index as map of string to string, ids as list of int) {
+export func genreNames(index as map of string to string, ids as list of int) as list of string {
     def names as list of string init [];
     for (def id in $ids) {
         def key as string init convert.toString($id);
