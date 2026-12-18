@@ -16,35 +16,6 @@ for (def m in $hits.results) {
 }
 ```
 
-## v3 and v4
-
-TMDB™ serves two API generations from one host, `https://api.themoviedb.org`.
-**v4** (`/4/...`) has bearer authentication, the user approval flow, accounts
-and custom lists, but cannot search or describe a film. **v3** (`/3/...`) has
-the catalogue: films, series, seasons, episodes, people, credits, images,
-videos, genres, discovery and watch providers.
-
-The v4 *API Read Access Token* is a bearer credential both generations accept,
-so one `Client` with one token reaches `/3/movie/550` and `/4/list/8175284`
-alike.
-
-What the deck does on top of the HTTP API:
-
-- Replies are value-semantic structs. A `null` or missing field reads as `""`,
-  `0`, `false` or `[]`, so a struct is always safe to read.
-- Films and series share field names: `title` is filled from `title` or
-  `name`, `releaseDate` from `release_date` or `first_air_date`, and the
-  discovery filter writes `primary_release_date.gte` or `first_air_date.gte`
-  as the catalogue needs.
-- Arguments are checked before the request: a zero id, a page outside
-  1..500, an image size that does not exist for that kind, a path carrying
-  `..`.
-- Every failure is a `tmdb.TmdbError` (kind `"tmdb"`), carrying TMDB's own
-  `status_message` when there is one, and the HTTP `status` and TMDB's
-  `statusCode` as fields.
-- `tmdb.call`, `tmdb.callPost`, `tmdb.callPut` and `tmdb.callDelete` reach
-  any endpoint without a typed verb.
-
 ## Coverage
 
 | topic | endpoints |
@@ -62,7 +33,8 @@ What the deck does on top of the HTTP API:
 | [v4 account](account.md) | lists, favourites, ratings, watchlists, recommendations |
 | [v4 lists](lists.md) | create, read, update, delete, clear, add and remove items, item status |
 
-[Errors](errors.md) lists what can fail and the messages, [Recipes](recipes.md)
+[v3 and v4](api.md) explains the two API generations and what the deck adds
+on top, [Errors](errors.md) lists what can fail and the messages, [Recipes](recipes.md)
 has complete programs, and the [cheatsheet](cheatsheet.md) lists every export.
 
 ## Attribution

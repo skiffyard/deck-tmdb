@@ -5,6 +5,7 @@
 # Getting started
 
 - [Installing and importing](getting-started.md)
+- [v3 and v4](api.md)
 
 # Finding things
 
@@ -30,5 +31,6 @@
 
 - [Errors](errors.md)
 - [Recipes](recipes.md)
+- [More recipes](recipes-more.md)
 - [Cheatsheet](cheatsheet.md)
 - [Design](design.md)
