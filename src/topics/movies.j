@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the /movie endpoints: one film, its sub-resources, the curated lists.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -189,7 +189,7 @@ export def struct MovieBundle {
  *   def film as tmdb.Movie init tmdb.movie($c, 550);
  *   io.printf("%s (%s), %d min\n", $film.title, tmdb.year($film.releaseDate), $film.runtime);
  */
-export func movie(c as Client, movieId as int) {
+export func movie(c as Client, movieId as int) as Movie {
     return movieFrom(apiGet($c, moviePath($movieId, ""), localeParams($c)));
 }
 
@@ -210,7 +210,7 @@ export func movie(c as Client, movieId as int) {
  *   io.printf("%s, directed by %s\n", $b.movie.title, tmdb.directorOf($b.credits));
  *   io.printf("%d in the cast, %d trailers\n", len($b.credits.cast), len($b.videos));
  */
-export func movieBundle(c as Client, movieId as int) {
+export func movieBundle(c as Client, movieId as int) as MovieBundle {
     def params as map of string to string init localeParams($c);
     $params["append_to_response"] = strings.join(MOVIE_APPENDICES, ",");
     def reply as json.Value init apiGet($c, moviePath($movieId, ""), $params);
@@ -241,7 +241,7 @@ export func movieBundle(c as Client, movieId as int) {
  *       io.printf("%s as %s\n", $actor.name, $actor.character);
  *   }
  */
-export func movieCredits(c as Client, movieId as int) {
+export func movieCredits(c as Client, movieId as int) as Credits {
     return creditsFrom(apiGet($c, moviePath($movieId, "/credits"), localeParams($c)));
 }
 
@@ -256,7 +256,7 @@ export func movieCredits(c as Client, movieId as int) {
  * @return {Images} the backdrops, posters and logos
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func movieImages(c as Client, movieId as int) {
+export func movieImages(c as Client, movieId as int) as Images {
     return imagesFrom(apiGet($c, moviePath($movieId, "/images"), {}));
 }
 
@@ -274,7 +274,7 @@ export func movieImages(c as Client, movieId as int) {
  *       }
  *   }
  */
-export func movieVideos(c as Client, movieId as int) {
+export func movieVideos(c as Client, movieId as int) as list of Video {
     return videosFrom(apiGet($c, moviePath($movieId, "/videos"), localeParams($c)));
 }
 
@@ -286,7 +286,7 @@ export func movieVideos(c as Client, movieId as int) {
  * @return {list of Keyword} the keywords
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func movieKeywords(c as Client, movieId as int) {
+export func movieKeywords(c as Client, movieId as int) as list of Keyword {
     return keywordsFrom(apiGet($c, moviePath($movieId, "/keywords"), {}), "/keywords");
 }
 
@@ -302,7 +302,7 @@ export func movieKeywords(c as Client, movieId as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, or a
  *                 transport failure
  */
-export func movieRecommendations(c as Client, movieId as int, page as int) {
+export func movieRecommendations(c as Client, movieId as int, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, moviePath($movieId, "/recommendations"), pageParams($c, $page)));
 }
 
@@ -316,7 +316,7 @@ export func movieRecommendations(c as Client, movieId as int, page as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, or a
  *                 transport failure
  */
-export func movieSimilar(c as Client, movieId as int, page as int) {
+export func movieSimilar(c as Client, movieId as int, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, moviePath($movieId, "/similar"), pageParams($c, $page)));
 }
 
@@ -330,7 +330,7 @@ export func movieSimilar(c as Client, movieId as int, page as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, or a
  *                 transport failure
  */
-export func movieReviews(c as Client, movieId as int, page as int) {
+export func movieReviews(c as Client, movieId as int, page as int) as ReviewPage {
     return reviewPageFrom(apiGet($c, moviePath($movieId, "/reviews"), pageParams($c, $page)));
 }
 
@@ -347,7 +347,7 @@ export func movieReviews(c as Client, movieId as int, page as int) {
  *   def groups as list of tmdb.ReleaseGroup init tmdb.movieReleaseDates($c, 550);
  *   io.printf("US rating: %s\n", tmdb.certificationOf($groups, "US"));
  */
-export func movieReleaseDates(c as Client, movieId as int) {
+export func movieReleaseDates(c as Client, movieId as int) as list of ReleaseGroup {
     return releaseGroupsFrom(apiGet($c, moviePath($movieId, "/release_dates"), {}));
 }
 
@@ -359,7 +359,7 @@ export func movieReleaseDates(c as Client, movieId as int) {
  * @return {ExternalIds} the ids
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func movieExternalIds(c as Client, movieId as int) {
+export func movieExternalIds(c as Client, movieId as int) as ExternalIds {
     return externalIdsFrom(apiGet($c, moviePath($movieId, "/external_ids"), {}));
 }
 
@@ -371,7 +371,7 @@ export func movieExternalIds(c as Client, movieId as int) {
  * @return {list of Translation} every translation TMDB holds
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func movieTranslations(c as Client, movieId as int) {
+export func movieTranslations(c as Client, movieId as int) as list of Translation {
     return translationsFrom(apiGet($c, moviePath($movieId, "/translations"), {}));
 }
 
@@ -383,7 +383,7 @@ export func movieTranslations(c as Client, movieId as int) {
  * @return {list of AlternativeTitle} the alternative titles
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func movieAlternativeTitles(c as Client, movieId as int) {
+export func movieAlternativeTitles(c as Client, movieId as int) as list of AlternativeTitle {
     return alternativeTitlesFrom(apiGet($c, moviePath($movieId, "/alternative_titles"), {}));
 }
 
@@ -402,7 +402,7 @@ export func movieAlternativeTitles(c as Client, movieId as int) {
  *   def here as tmdb.WatchOffers init tmdb.offersIn(tmdb.movieWatchProviders($c, 550), "DE");
  *   for (def p in $here.flatrate) { io.printf("%s\n", $p.providerName); }
  */
-export func movieWatchProviders(c as Client, movieId as int) {
+export func movieWatchProviders(c as Client, movieId as int) as list of WatchOffers {
     return watchOffersListFrom(apiGet($c, moviePath($movieId, "/watch/providers"), {}));
 }
 
@@ -420,7 +420,7 @@ export func movieWatchProviders(c as Client, movieId as int) {
  *   $c = tmdb.withRegion($c, "DE");
  *   for (def m in tmdb.nowPlaying($c, 1).results) { io.printf("%s\n", $m.title); }
  */
-export func nowPlaying(c as Client, page as int) {
+export func nowPlaying(c as Client, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, "/3/movie/now_playing", regionParams($c, $page)));
 }
 
@@ -432,7 +432,7 @@ export func nowPlaying(c as Client, page as int) {
  * @return {MoviePage} the popular films
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func popularMovies(c as Client, page as int) {
+export func popularMovies(c as Client, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, "/3/movie/popular", regionParams($c, $page)));
 }
 
@@ -447,7 +447,7 @@ export func popularMovies(c as Client, page as int) {
  * @return {MoviePage} the top rated films
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func topRatedMovies(c as Client, page as int) {
+export func topRatedMovies(c as Client, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, "/3/movie/top_rated", regionParams($c, $page)));
 }
 
@@ -459,7 +459,7 @@ export func topRatedMovies(c as Client, page as int) {
  * @return {MoviePage} the upcoming films
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func upcomingMovies(c as Client, page as int) {
+export func upcomingMovies(c as Client, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, "/3/movie/upcoming", regionParams($c, $page)));
 }
 
@@ -472,7 +472,7 @@ export func upcomingMovies(c as Client, page as int) {
  * @return {Movie} the newest film record
  * @throws {Error} kind "tmdb" on a transport failure
  */
-export func latestMovie(c as Client) {
+export func latestMovie(c as Client) as Movie {
     return movieFrom(apiGet($c, "/3/movie/latest", localeParams($c)));
 }
 
@@ -487,7 +487,7 @@ export func latestMovie(c as Client) {
  * @example
  *   io.printf("directed by %s\n", tmdb.directorOf(tmdb.movieCredits($c, 550)));
  */
-export func directorOf(credits as Credits) {
+export func directorOf(credits as Credits) as string {
     def names as list of string init directorsOf($credits);
     if (len($names) == 0) {
         return "";
@@ -503,7 +503,7 @@ export func directorOf(credits as Credits) {
  * @example
  *   strings.join(tmdb.directorsOf($credits), " & ");
  */
-export func directorsOf(credits as Credits) {
+export func directorsOf(credits as Credits) as list of string {
     return crewNamed($credits, "Director");
 }
 
@@ -520,7 +520,7 @@ export func directorsOf(credits as Credits) {
  * @example
  *   tmdb.crewNamed($credits, "Original Music Composer");
  */
-export func crewNamed(credits as Credits, job as string) {
+export func crewNamed(credits as Credits, job as string) as list of string {
     def wanted as string init strings.lower(ensureText($job, "job name"));
     def names as list of string init [];
     for (def member in $credits.crew) {
@@ -537,7 +537,7 @@ export func crewNamed(credits as Credits, job as string) {
  * @param kind {int} a `ReleaseDate.kind`, or a `RELEASE_*` constant
  * @return {string} e.g. "theatrical", "digital"; "unknown" for anything else
  */
-export func releaseTypeName(kind as int) {
+export func releaseTypeName(kind as int) as string {
     match ($kind) {
         when RELEASE_PREMIERE { return "premiere"; }
         when RELEASE_THEATRICAL_LIMITED { return "theatrical (limited)"; }
@@ -562,7 +562,7 @@ export func releaseTypeName(kind as int) {
  * @example
  *   tmdb.certificationOf(tmdb.movieReleaseDates($c, 550), "DE");
  */
-export func certificationOf(groups as list of ReleaseGroup, region as string) {
+export func certificationOf(groups as list of ReleaseGroup, region as string) as string {
     def wanted as string init strings.upper(strings.trim($region));
     for (def group in $groups) {
         if (strings.upper($group.region) != $wanted) {
@@ -589,7 +589,7 @@ export func certificationOf(groups as list of ReleaseGroup, region as string) {
  *   def here as tmdb.WatchOffers init tmdb.offersIn($offers, "GB");
  *   io.printf("%d subscription services\n", len($here.flatrate));
  */
-export func offersIn(offers as list of WatchOffers, region as string) {
+export func offersIn(offers as list of WatchOffers, region as string) as WatchOffers {
     def wanted as string init strings.upper(strings.trim($region));
     for (def entry in $offers) {
         if (strings.upper($entry.region) == $wanted) {

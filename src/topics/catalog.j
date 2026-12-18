@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the smaller catalogues: collections, companies, networks,
 # keywords, reviews, single credits, and the external-id lookup.
@@ -264,7 +264,7 @@ export def struct FindResults {
  * @throws {Error} kind "tmdb" on a non-positive id, an unknown collection, or
  *                 a transport failure
  */
-export func collection(c as Client, collectionId as int) {
+export func collection(c as Client, collectionId as int) as Collection {
     return collectionFrom(apiGet($c, collectionPath($collectionId, ""), localeParams($c)));
 }
 
@@ -276,7 +276,7 @@ export func collection(c as Client, collectionId as int) {
  * @return {Images} the posters and backdrops
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func collectionImages(c as Client, collectionId as int) {
+export func collectionImages(c as Client, collectionId as int) as Images {
     return imagesFrom(apiGet($c, collectionPath($collectionId, "/images"), {}));
 }
 
@@ -288,7 +288,7 @@ export func collectionImages(c as Client, collectionId as int) {
  * @return {list of Translation} every translation TMDB holds
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func collectionTranslations(c as Client, collectionId as int) {
+export func collectionTranslations(c as Client, collectionId as int) as list of Translation {
     return translationsFrom(apiGet($c, collectionPath($collectionId, "/translations"), {}));
 }
 
@@ -301,7 +301,7 @@ export func collectionTranslations(c as Client, collectionId as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, an unknown company, or a
  *                 transport failure
  */
-export func company(c as Client, companyId as int) {
+export func company(c as Client, companyId as int) as CompanyDetails {
     return companyDetailsFrom(apiGet($c, companyPath($companyId, ""), {}));
 }
 
@@ -313,7 +313,7 @@ export func company(c as Client, companyId as int) {
  * @return {list of string} the alternative names
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func companyAlternativeNames(c as Client, companyId as int) {
+export func companyAlternativeNames(c as Client, companyId as int) as list of string {
     return nodeFieldList(
         apiGet($c, companyPath($companyId, "/alternative_names"), {}),
         "/results",
@@ -328,7 +328,7 @@ export func companyAlternativeNames(c as Client, companyId as int) {
  * @return {Images} the logos, in `Images.logos`
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func companyImages(c as Client, companyId as int) {
+export func companyImages(c as Client, companyId as int) as Images {
     return imagesFrom(apiGet($c, companyPath($companyId, "/images"), {}));
 }
 
@@ -341,7 +341,7 @@ export func companyImages(c as Client, companyId as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, an unknown network, or a
  *                 transport failure
  */
-export func network(c as Client, networkId as int) {
+export func network(c as Client, networkId as int) as NetworkDetails {
     return networkDetailsFrom(apiGet($c, networkPath($networkId, ""), {}));
 }
 
@@ -353,7 +353,7 @@ export func network(c as Client, networkId as int) {
  * @return {list of string} the alternative names
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func networkAlternativeNames(c as Client, networkId as int) {
+export func networkAlternativeNames(c as Client, networkId as int) as list of string {
     return nodeFieldList(
         apiGet($c, networkPath($networkId, "/alternative_names"), {}),
         "/results",
@@ -368,7 +368,7 @@ export func networkAlternativeNames(c as Client, networkId as int) {
  * @return {Images} the logos, in `Images.logos`
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func networkImages(c as Client, networkId as int) {
+export func networkImages(c as Client, networkId as int) as Images {
     return imagesFrom(apiGet($c, networkPath($networkId, "/images"), {}));
 }
 
@@ -381,7 +381,7 @@ export func networkImages(c as Client, networkId as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, an unknown keyword, or a
  *                 transport failure
  */
-export func keyword(c as Client, keywordId as int) {
+export func keyword(c as Client, keywordId as int) as Keyword {
     return keywordFrom(apiGet($c, keywordPath($keywordId, ""), {}), "");
 }
 
@@ -398,7 +398,7 @@ export func keyword(c as Client, keywordId as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, or a
  *                 transport failure
  */
-export func keywordMovies(c as Client, keywordId as int, page as int) {
+export func keywordMovies(c as Client, keywordId as int, page as int) as MoviePage {
     def params as map of string to string init pageParams($c, $page);
     $params["include_adult"] = boolParam($c.includeAdult);
     return moviePageFrom(apiGet($c, keywordPath($keywordId, "/movies"), $params));
@@ -415,7 +415,7 @@ export func keywordMovies(c as Client, keywordId as int, page as int) {
  * @return {Review} the review
  * @throws {Error} kind "tmdb" on a blank or unknown id, or a transport failure
  */
-export func review(c as Client, reviewId as string) {
+export func review(c as Client, reviewId as string) as Review {
     def id as string init ensureToken($reviewId, "review id");
     return reviewFrom(apiGet($c, "/3/review/" + $id, {}), "");
 }
@@ -428,7 +428,7 @@ export func review(c as Client, reviewId as string) {
  * @return {CreditDetail} the person, the title, and the connection
  * @throws {Error} kind "tmdb" on a blank or unknown id, or a transport failure
  */
-export func credit(c as Client, creditId as string) {
+export func credit(c as Client, creditId as string) as CreditDetail {
     def id as string init ensureToken($creditId, "credit id");
     return creditDetailFrom(apiGet($c, "/3/credit/" + $id, localeParams($c)));
 }
@@ -445,7 +445,7 @@ export func credit(c as Client, creditId as string) {
  * @throws {Error} kind "tmdb" on a blank id, an unknown source, or a
  *                 transport failure
  */
-export func find(c as Client, externalId as string, source as string) {
+export func find(c as Client, externalId as string, source as string) as FindResults {
     def id as string init ensureToken($externalId, "external id");
     def named as string init strings.lower(ensureText($source, "external source"));
     if (not lists.contains(FIND_SOURCES, $named)) {
@@ -468,7 +468,7 @@ export func find(c as Client, externalId as string, source as string) {
  *   def hits as tmdb.FindResults init tmdb.findByImdb($c, "tt0903747");
  *   io.printf("%s\n", $hits.shows[0].title);   # Breaking Bad
  */
-export func findByImdb(c as Client, imdbId as string) {
+export func findByImdb(c as Client, imdbId as string) as FindResults {
     return find($c, $imdbId, SOURCE_IMDB);
 }
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the /configuration endpoints and turning an image path into a URL.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -90,7 +90,7 @@ export def struct TimezoneGroup {
  * @return {Configuration} the image hosts, size lists and change keys
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
-export func configuration(c as Client) {
+export func configuration(c as Client) as Configuration {
     return configurationFrom(apiGet($c, "/3/configuration", {}));
 }
 
@@ -103,7 +103,7 @@ export func configuration(c as Client) {
  *
  * @return {Configuration} the documented defaults
  */
-export func defaultConfiguration() {
+export func defaultConfiguration() as Configuration {
     return Configuration{
         baseUrl: "http://image.tmdb.org/t/p/",
         secureBaseUrl: DEFAULT_IMAGE_BASE,
@@ -131,7 +131,7 @@ export func defaultConfiguration() {
  * @throws {Error} kind "tmdb" when the size is in no list, or the path holds
  *                 `..`, `//`, `?`, `#`, `:` or a space
  */
-export func imageUrl(cfg as Configuration, path as string, size as string) {
+export func imageUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, allSizes($cfg), "image");
 }
 
@@ -144,7 +144,7 @@ export func imageUrl(cfg as Configuration, path as string, size as string) {
  * @return {string} the HTTPS URL, or "" when `path` is empty
  * @throws {Error} kind "tmdb" when the size is not a poster size or the path is unsafe
  */
-export func posterUrl(cfg as Configuration, path as string, size as string) {
+export func posterUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.posterSizes, "poster");
 }
 
@@ -157,7 +157,7 @@ export func posterUrl(cfg as Configuration, path as string, size as string) {
  * @return {string} the HTTPS URL, or "" when `path` is empty
  * @throws {Error} kind "tmdb" when the size is not a backdrop size or the path is unsafe
  */
-export func backdropUrl(cfg as Configuration, path as string, size as string) {
+export func backdropUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.backdropSizes, "backdrop");
 }
 
@@ -170,7 +170,7 @@ export func backdropUrl(cfg as Configuration, path as string, size as string) {
  * @return {string} the HTTPS URL, or "" when `path` is empty
  * @throws {Error} kind "tmdb" when the size is not a profile size or the path is unsafe
  */
-export func profileUrl(cfg as Configuration, path as string, size as string) {
+export func profileUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.profileSizes, "profile");
 }
 
@@ -183,7 +183,7 @@ export func profileUrl(cfg as Configuration, path as string, size as string) {
  * @return {string} the HTTPS URL, or "" when `path` is empty
  * @throws {Error} kind "tmdb" when the size is not a still size or the path is unsafe
  */
-export func stillUrl(cfg as Configuration, path as string, size as string) {
+export func stillUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.stillSizes, "still");
 }
 
@@ -196,7 +196,7 @@ export func stillUrl(cfg as Configuration, path as string, size as string) {
  * @return {string} the HTTPS URL, or "" when `path` is empty
  * @throws {Error} kind "tmdb" when the size is not a logo size or the path is unsafe
  */
-export func logoUrl(cfg as Configuration, path as string, size as string) {
+export func logoUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.logoSizes, "logo");
 }
 
@@ -209,7 +209,7 @@ export func logoUrl(cfg as Configuration, path as string, size as string) {
  * @param video {Video} the video record
  * @return {string} the watch URL, or "" for another site or an empty key
  */
-export func videoUrl(video as Video) {
+export func videoUrl(video as Video) as string {
     if ($video.key == "") {
         return "";
     }
@@ -230,7 +230,7 @@ export func videoUrl(video as Video) {
  * @param video {Video} the video record
  * @return {string} the thumbnail URL, or "" when there is none to build
  */
-export func videoThumbnailUrl(video as Video) {
+export func videoThumbnailUrl(video as Video) as string {
     if ($video.key == "" or strings.lower(strings.trim($video.site)) != "youtube") {
         return "";
     }
@@ -247,7 +247,7 @@ export func videoThumbnailUrl(video as Video) {
  * @return {list of Country} the countries, in TMDB's order
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
-export func countries(c as Client) {
+export func countries(c as Client) as list of Country {
     return countriesFrom(apiGet($c, "/3/configuration/countries", localeParams($c)), "");
 }
 
@@ -260,7 +260,7 @@ export func countries(c as Client) {
  * @return {list of Language} the languages, in TMDB's order
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
-export func languages(c as Client) {
+export func languages(c as Client) as list of Language {
     return languagesFrom(apiGet($c, "/3/configuration/languages", {}), "");
 }
 
@@ -274,7 +274,7 @@ export func languages(c as Client) {
  * @return {list of string} tags like "de-DE", "pt-BR"
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
-export func primaryTranslations(c as Client) {
+export func primaryTranslations(c as Client) as list of string {
     return nodeStringList(apiGet($c, "/3/configuration/primary_translations", {}), "");
 }
 
@@ -285,7 +285,7 @@ export func primaryTranslations(c as Client) {
  * @return {list of Department} the departments and their jobs
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
-export func jobs(c as Client) {
+export func jobs(c as Client) as list of Department {
     return departmentsFrom(apiGet($c, "/3/configuration/jobs", {}));
 }
 
@@ -299,7 +299,7 @@ export func jobs(c as Client) {
  * @return {list of TimezoneGroup} the countries and their zones
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
-export func timezones(c as Client) {
+export func timezones(c as Client) as list of TimezoneGroup {
     return timezoneGroupsFrom(apiGet($c, "/3/configuration/timezones", {}));
 }
 

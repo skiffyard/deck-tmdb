@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the v4 per-account collections.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -115,7 +115,7 @@ export def struct ListPage {
  * @throws {Error} kind "tmdb" without a user token, on a bad account id or
  *                 page, or on a transport failure
  */
-export func accountLists(c as Client, accountId as string, page as int) {
+export func accountLists(c as Client, accountId as string, page as int) as ListPage {
     requireUser($c, "accountLists");
     def params as map of string to string init {"page": convert.toString(ensurePage($page))};
     return listPageFrom(apiGet($c, accountPath($accountId, "/lists"), $params));
@@ -152,7 +152,11 @@ func listPageFrom(v as json.Value) {
  * @throws {Error} kind "tmdb" without a user token, on a bad account id,
  *                 page or sort, or on a transport failure
  */
-export func favoriteMovies(c as Client, accountId as string, page as int, sortBy as string) {
+export func favoriteMovies(
+    c as Client,
+    accountId as string,
+    page as int,
+    sortBy as string) as MoviePage {
     return moviePageFrom(accountGet($c, $accountId, "/movie/favorites", $page, $sortBy));
 }
 
@@ -167,7 +171,11 @@ export func favoriteMovies(c as Client, accountId as string, page as int, sortBy
  * @throws {Error} kind "tmdb" without a user token, on a bad account id,
  *                 page or sort, or on a transport failure
  */
-export func favoriteShows(c as Client, accountId as string, page as int, sortBy as string) {
+export func favoriteShows(
+    c as Client,
+    accountId as string,
+    page as int,
+    sortBy as string) as ShowPage {
     return showPageFrom(accountGet($c, $accountId, "/tv/favorites", $page, $sortBy));
 }
 
@@ -182,7 +190,11 @@ export func favoriteShows(c as Client, accountId as string, page as int, sortBy 
  * @throws {Error} kind "tmdb" without a user token, on a bad account id,
  *                 page or sort, or on a transport failure
  */
-export func ratedMovies(c as Client, accountId as string, page as int, sortBy as string) {
+export func ratedMovies(
+    c as Client,
+    accountId as string,
+    page as int,
+    sortBy as string) as MoviePage {
     return moviePageFrom(accountGet($c, $accountId, "/movie/rated", $page, $sortBy));
 }
 
@@ -197,7 +209,11 @@ export func ratedMovies(c as Client, accountId as string, page as int, sortBy as
  * @throws {Error} kind "tmdb" without a user token, on a bad account id,
  *                 page or sort, or on a transport failure
  */
-export func ratedShows(c as Client, accountId as string, page as int, sortBy as string) {
+export func ratedShows(
+    c as Client,
+    accountId as string,
+    page as int,
+    sortBy as string) as ShowPage {
     return showPageFrom(accountGet($c, $accountId, "/tv/rated", $page, $sortBy));
 }
 
@@ -212,7 +228,11 @@ export func ratedShows(c as Client, accountId as string, page as int, sortBy as 
  * @throws {Error} kind "tmdb" without a user token, on a bad account id,
  *                 page or sort, or on a transport failure
  */
-export func watchlistMovies(c as Client, accountId as string, page as int, sortBy as string) {
+export func watchlistMovies(
+    c as Client,
+    accountId as string,
+    page as int,
+    sortBy as string) as MoviePage {
     return moviePageFrom(accountGet($c, $accountId, "/movie/watchlist", $page, $sortBy));
 }
 
@@ -227,7 +247,11 @@ export func watchlistMovies(c as Client, accountId as string, page as int, sortB
  * @throws {Error} kind "tmdb" without a user token, on a bad account id,
  *                 page or sort, or on a transport failure
  */
-export func watchlistShows(c as Client, accountId as string, page as int, sortBy as string) {
+export func watchlistShows(
+    c as Client,
+    accountId as string,
+    page as int,
+    sortBy as string) as ShowPage {
     return showPageFrom(accountGet($c, $accountId, "/tv/watchlist", $page, $sortBy));
 }
 
@@ -244,7 +268,7 @@ export func watchlistShows(c as Client, accountId as string, page as int, sortBy
  * @throws {Error} kind "tmdb" without a user token, on a bad account id or
  *                 page, or on a transport failure
  */
-export func recommendedMovies(c as Client, accountId as string, page as int) {
+export func recommendedMovies(c as Client, accountId as string, page as int) as MoviePage {
     return moviePageFrom(accountGet($c, $accountId, "/movie/recommendations", $page, ""));
 }
 
@@ -258,7 +282,7 @@ export func recommendedMovies(c as Client, accountId as string, page as int) {
  * @throws {Error} kind "tmdb" without a user token, on a bad account id or
  *                 page, or on a transport failure
  */
-export func recommendedShows(c as Client, accountId as string, page as int) {
+export func recommendedShows(c as Client, accountId as string, page as int) as ShowPage {
     return showPageFrom(accountGet($c, $accountId, "/tv/recommendations", $page, ""));
 }
 

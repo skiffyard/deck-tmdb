@@ -21,6 +21,6 @@ manual = "https://skiffyard.github.io/deck-tmdb/"
 
 [engines]
 # The floor every source file in this repository declares in its own header
-# pragma, and the release the test suite is run against in CI. 0.28.0 is the
-# release whose lint flags the calls 0.29.0 removes; the deck uses none of them.
-jennifer = ">=0.28.0"
+# pragma, and the release the test suite is run against in CI. 0.29.0 is the
+# first release with declared return types, which every exported function has.
+jennifer = ">=0.29.0"

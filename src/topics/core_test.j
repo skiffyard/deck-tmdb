@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - white-box tests for the core topic.
 # Spliced into tmdb_test.j via include - run with:
@@ -516,7 +516,8 @@ func testFailureTextUsesTheBodyWhenThereIsOne() {
     def spoken as rest.Response init rest.Response{
         status: 401,
         headers: {},
-        body: '{"status_code": 7, "status_message": "Invalid API key: You must be granted a valid key."}'
+        body: '{"status_code": 7, ' +
+            '"status_message": "Invalid API key: You must be granted a valid key."}'
     };
     def said as string init failureText($spoken);
     testing.assertContains($said, "HTTP 401");

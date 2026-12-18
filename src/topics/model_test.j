@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - white-box tests for the shared model.
 # Spliced into tmdb_test.j via include - run with:
@@ -65,14 +65,16 @@ func testCompanyAndNetworkFolds() {
 
 func testCountryFoldFillsNameFromWhicheverShapeArrived() {
     # a production country carries a plain `name`
-    def embedded as json.Value init json.decode('{"cs": [{"iso_3166_1": "US", "name": "United States of America"}]}');
+    def embedded as json.Value init json.decode('{"cs": [{"iso_3166_1": "US", ' +
+        '"name": "United States of America"}]}');
     def one as list of Country init countriesFrom($embedded, "/cs");
     testing.assertEqual($one[0].code, "US");
     testing.assertEqual($one[0].name, "United States of America");
     testing.assertEqual($one[0].englishName, "");
 
     # the configuration endpoint carries english_name / native_name instead
-    def configured as json.Value init json.decode('{"cs": [{"iso_3166_1": "DE", "english_name": "Germany", "native_name": "Deutschland"}]}');
+    def configured as json.Value init json.decode('{"cs": [{"iso_3166_1": "DE", ' +
+        '"english_name": "Germany", "native_name": "Deutschland"}]}');
     def two as list of Country init countriesFrom($configured, "/cs");
     testing.assertEqual($two[0].name, "Germany");
     testing.assertEqual($two[0].nativeName, "Deutschland");
@@ -264,7 +266,8 @@ func testPageFolds() {
 }
 
 func testEmptyPageFoldsToAnEmptyPage() {
-    def empty as json.Value init json.decode('{"page": 1, "results": [], "total_pages": 1, "total_results": 0}');
+    def empty as json.Value init json.decode('{"page": 1, "results": [], "total_pages": 1, ' +
+        '"total_results": 0}');
     testing.assertEqual(len(moviePageFrom($empty).results), 0);
     testing.assertEqual(moviePageFrom($empty).totalResults, 0);
 }
@@ -346,7 +349,8 @@ func testExternalIdsFold() {
 }
 
 func testKeywordFold() {
-    def doc as json.Value init json.decode('{"id": 550, "keywords": [{"id": 818, "name": "based on novel or book"}]}');
+    def doc as json.Value init json.decode('{"id": 550, "keywords": [{"id": 818, ' +
+        '"name": "based on novel or book"}]}');
     def keywords as list of Keyword init keywordsFrom($doc, "/keywords");
     testing.assertEqual(len($keywords), 1);
     testing.assertEqual($keywords[0].id, 818);
@@ -441,7 +445,8 @@ func testAlternativeTitleFoldReadsBothEnvelopes() {
 }
 
 func testStatusFold() {
-    def doc as json.Value init json.decode('{"status_message": "The item/record was created successfully.", "id": 8175284, ' +
+    def doc as json.Value init json.decode('{"status_message":' +
+        ' "The item/record was created successfully.", "id": 8175284, ' +
         '"success": true, "status_code": 1}');
     def status as StatusResponse init statusFrom($doc);
     testing.assertTrue($status.success);

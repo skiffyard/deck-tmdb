@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - white-box tests for the discovery topic.
 # Spliced into tmdb_test.j via include - run with:
@@ -280,9 +280,8 @@ func testMonetizationFilter() {
         discoverFilter(),
         [MONETIZATION_FLATRATE, MONETIZATION_FREE]);
     testing.assertEqual(filterParams($f, false)["with_watch_monetization_types"], "flatrate|free");
-    testing.assertEqual(
-        filterParams(withMonetization(discoverFilter(), ["  RENT  "]), false)["with_watch_monetization_types"],
-        "rent");
+    def rent as DiscoverFilter init withMonetization(discoverFilter(), ["  RENT  "]);
+    testing.assertEqual(filterParams($rent, false)["with_watch_monetization_types"], "rent");
     testing.assertThrows("monetizationWithNothing", "tmdb");
     testing.assertThrows("monetizationThatIsMadeUp", "tmdb");
 }

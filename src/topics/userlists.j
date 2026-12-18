@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - v4 custom lists: create, read, edit, and the items in them.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -171,7 +171,7 @@ export def struct ItemStatus {
  * @return {ListItem} the pair
  * @throws {Error} kind "tmdb" on a non-positive id or a kind a list cannot hold
  */
-export func listItem(kind as MediaKind, id as int) {
+export func listItem(kind as MediaKind, id as int) as ListItem {
     ensureListKind($kind);
     return ListItem{kind: $kind, id: ensureId($id, "media")};
 }
@@ -189,7 +189,11 @@ export func listItem(kind as MediaKind, id as int) {
  * @throws {Error} kind "tmdb" without a user token, on a blank name, or on a
  *                 transport failure
  */
-export func createList(c as Client, name as string, description as string, isPublic as bool) {
+export func createList(
+    c as Client,
+    name as string,
+    description as string,
+    isPublic as bool) as StatusResponse {
     return createListIn($c, $name, $description, $isPublic, "", "");
 }
 
@@ -216,7 +220,7 @@ export func createListIn(
     description as string,
     isPublic as bool,
     language as string,
-    region as string) {
+    region as string) as StatusResponse {
     requireUser($c, "createList");
     def body as json.Value init json.set(json.map(), "/name", ensureText($name, "list name"));
     $body = json.set($body, "/description", strings.trim($description));
@@ -251,7 +255,7 @@ export func createListIn(
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, a list you
  *                 may not read, or a transport failure
  */
-export func listDetails(c as Client, listId as int, page as int) {
+export func listDetails(c as Client, listId as int, page as int) as ListDetails {
     def params as map of string to string init pageParams($c, $page);
     return listDetailsFrom(apiGet($c, listPath($listId, ""), $params));
 }
@@ -310,7 +314,7 @@ export func updateList(
     name as string,
     description as string,
     isPublic as bool,
-    sortBy as string) {
+    sortBy as string) as StatusResponse {
     requireUser($c, "updateList");
     def body as json.Value init json.set(json.map(), "/name", ensureText($name, "list name"));
     $body = json.set($body, "/description", strings.trim($description));
@@ -333,7 +337,7 @@ export func updateList(
  * @throws {Error} kind "tmdb" without a user token, on a non-positive id, or
  *                 on a transport failure
  */
-export func deleteList(c as Client, listId as int) {
+export func deleteList(c as Client, listId as int) as StatusResponse {
     requireUser($c, "deleteList");
     return statusFrom(apiDelete($c, listPath($listId, ""), json.map()));
 }
@@ -350,7 +354,7 @@ export func deleteList(c as Client, listId as int) {
  * @throws {Error} kind "tmdb" without a user token, on a non-positive id, or
  *                 on a transport failure
  */
-export func clearList(c as Client, listId as int) {
+export func clearList(c as Client, listId as int) as StatusResponse {
     requireUser($c, "clearList");
     return statusFrom(apiGet($c, listPath($listId, "/clear"), {}));
 }
@@ -372,7 +376,7 @@ export func clearList(c as Client, listId as int) {
  *       tmdb.listItem(tmdb.MediaKind.Movie, 550),
  *       tmdb.listItem(tmdb.MediaKind.Show, 1399)]);
  */
-export func addListItems(c as Client, listId as int, items as list of ListItem) {
+export func addListItems(c as Client, listId as int, items as list of ListItem) as ItemsResponse {
     requireUser($c, "addListItems");
     return itemsResponseFrom(apiPost($c, listPath($listId, "/items"), itemsBody($items)));
 }
@@ -387,7 +391,10 @@ export func addListItems(c as Client, listId as int, items as list of ListItem) 
  * @throws {Error} kind "tmdb" without a user token, on a bad id, an empty
  *                 item list, or a transport failure
  */
-export func removeListItems(c as Client, listId as int, items as list of ListItem) {
+export func removeListItems(
+    c as Client,
+    listId as int,
+    items as list of ListItem) as ItemsResponse {
     requireUser($c, "removeListItems");
     return itemsResponseFrom(apiDelete($c, listPath($listId, "/items"), itemsBody($items)));
 }
@@ -403,7 +410,11 @@ export func removeListItems(c as Client, listId as int, items as list of ListIte
  * @throws {Error} kind "tmdb" on a bad id, a kind a list cannot hold, or a
  *                 transport failure
  */
-export func listItemStatus(c as Client, listId as int, kind as MediaKind, mediaId as int) {
+export func listItemStatus(
+    c as Client,
+    listId as int,
+    kind as MediaKind,
+    mediaId as int) as ItemStatus {
     ensureListKind($kind);
     def params as map of string to string init {
         "media_type": mediaKindName($kind),
@@ -443,7 +454,7 @@ func itemStatusFrom(v as json.Value) {
  * @throws {Error} kind "tmdb" on a bad id, a non-positive budget, or a
  *                 transport failure
  */
-export func listItemsAll(c as Client, listId as int, maxPages as int) {
+export func listItemsAll(c as Client, listId as int, maxPages as int) as list of MediaItem {
     ensureBudget($maxPages);
     def out as list of MediaItem init [];
     def page as int init 1;

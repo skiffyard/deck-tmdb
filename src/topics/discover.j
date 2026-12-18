@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - /discover/movie and /discover/tv, behind a filter builder.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -174,7 +174,7 @@ export def struct DiscoverFilter {
  *
  * @return {DiscoverFilter} a filter with no criteria
  */
-export func discoverFilter() {
+export func discoverFilter() as DiscoverFilter {
     return DiscoverFilter{criteria: {}};
 }
 
@@ -190,7 +190,7 @@ export func discoverFilter() {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the sort is blank
  */
-export func sortedBy(f as DiscoverFilter, sort as string) {
+export func sortedBy(f as DiscoverFilter, sort as string) as DiscoverFilter {
     return setCriterion($f, "sort", ensureText($sort, "sort order"));
 }
 
@@ -208,7 +208,7 @@ export func sortedBy(f as DiscoverFilter, sort as string) {
  * @example
  *   $f = tmdb.withGenres($f, [878, 53]);   # science fiction and thriller
  */
-export func withGenres(f as DiscoverFilter, genreIds as list of int) {
+export func withGenres(f as DiscoverFilter, genreIds as list of int) as DiscoverFilter {
     return setCriterion($f, "genres", joinIds($genreIds, ",", "genre"));
 }
 
@@ -224,7 +224,7 @@ export func withGenres(f as DiscoverFilter, genreIds as list of int) {
  * @example
  *   $f = tmdb.withAnyGenre($f, [27, 53]);   # horror or thriller
  */
-export func withAnyGenre(f as DiscoverFilter, genreIds as list of int) {
+export func withAnyGenre(f as DiscoverFilter, genreIds as list of int) as DiscoverFilter {
     return setCriterion($f, "genres", joinIds($genreIds, "|", "genre"));
 }
 
@@ -236,7 +236,7 @@ export func withAnyGenre(f as DiscoverFilter, genreIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func withoutGenres(f as DiscoverFilter, genreIds as list of int) {
+export func withoutGenres(f as DiscoverFilter, genreIds as list of int) as DiscoverFilter {
     return setCriterion($f, "notGenres", joinIds($genreIds, ",", "genre"));
 }
 
@@ -252,7 +252,7 @@ export func withoutGenres(f as DiscoverFilter, genreIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func withKeywords(f as DiscoverFilter, keywordIds as list of int) {
+export func withKeywords(f as DiscoverFilter, keywordIds as list of int) as DiscoverFilter {
     return setCriterion($f, "keywords", joinIds($keywordIds, ",", "keyword"));
 }
 
@@ -266,7 +266,7 @@ export func withKeywords(f as DiscoverFilter, keywordIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func withAnyKeyword(f as DiscoverFilter, keywordIds as list of int) {
+export func withAnyKeyword(f as DiscoverFilter, keywordIds as list of int) as DiscoverFilter {
     return setCriterion($f, "keywords", joinIds($keywordIds, "|", "keyword"));
 }
 
@@ -278,7 +278,7 @@ export func withAnyKeyword(f as DiscoverFilter, keywordIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func withoutKeywords(f as DiscoverFilter, keywordIds as list of int) {
+export func withoutKeywords(f as DiscoverFilter, keywordIds as list of int) as DiscoverFilter {
     return setCriterion($f, "notKeywords", joinIds($keywordIds, ",", "keyword"));
 }
 
@@ -295,7 +295,7 @@ export func withoutKeywords(f as DiscoverFilter, keywordIds as list of int) {
  * @example
  *   $f = tmdb.withCompanies($f, [41077]);   # A24
  */
-export func withCompanies(f as DiscoverFilter, companyIds as list of int) {
+export func withCompanies(f as DiscoverFilter, companyIds as list of int) as DiscoverFilter {
     return setCriterion($f, "companies", joinIds($companyIds, "|", "company"));
 }
 
@@ -307,7 +307,7 @@ export func withCompanies(f as DiscoverFilter, companyIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func withoutCompanies(f as DiscoverFilter, companyIds as list of int) {
+export func withoutCompanies(f as DiscoverFilter, companyIds as list of int) as DiscoverFilter {
     return setCriterion($f, "notCompanies", joinIds($companyIds, ",", "company"));
 }
 
@@ -324,7 +324,7 @@ export func withoutCompanies(f as DiscoverFilter, companyIds as list of int) {
  * @example
  *   $f = tmdb.withPeople($f, [1245]);   # Scarlett Johansson
  */
-export func withPeople(f as DiscoverFilter, personIds as list of int) {
+export func withPeople(f as DiscoverFilter, personIds as list of int) as DiscoverFilter {
     return setCriterion($f, "people", joinIds($personIds, "|", "person"));
 }
 
@@ -338,7 +338,7 @@ export func withPeople(f as DiscoverFilter, personIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func withCast(f as DiscoverFilter, personIds as list of int) {
+export func withCast(f as DiscoverFilter, personIds as list of int) as DiscoverFilter {
     return setCriterion($f, "cast", joinIds($personIds, "|", "person"));
 }
 
@@ -352,7 +352,7 @@ export func withCast(f as DiscoverFilter, personIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func withCrew(f as DiscoverFilter, personIds as list of int) {
+export func withCrew(f as DiscoverFilter, personIds as list of int) as DiscoverFilter {
     return setCriterion($f, "crew", joinIds($personIds, "|", "person"));
 }
 
@@ -369,7 +369,7 @@ export func withCrew(f as DiscoverFilter, personIds as list of int) {
  * @example
  *   $f = tmdb.withNetworks($f, [49]);   # HBO
  */
-export func withNetworks(f as DiscoverFilter, networkIds as list of int) {
+export func withNetworks(f as DiscoverFilter, networkIds as list of int) as DiscoverFilter {
     return setCriterion($f, "networks", joinIds($networkIds, "|", "network"));
 }
 
@@ -384,7 +384,7 @@ export func withNetworks(f as DiscoverFilter, networkIds as list of int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the code is blank
  */
-export func inOriginalLanguage(f as DiscoverFilter, code as string) {
+export func inOriginalLanguage(f as DiscoverFilter, code as string) as DiscoverFilter {
     return setCriterion($f, "originalLanguage", strings.lower(ensureText($code, "language code")));
 }
 
@@ -396,7 +396,7 @@ export func inOriginalLanguage(f as DiscoverFilter, code as string) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the code is not two letters
  */
-export func fromCountry(f as DiscoverFilter, code as string) {
+export func fromCountry(f as DiscoverFilter, code as string) as DiscoverFilter {
     def value as string init strings.upper(ensureText($code, "country code"));
     if (not isCountryCode($value)) {
         raiseError("the country code must be two letters, got \"" + $value + "\"");
@@ -420,7 +420,10 @@ export func fromCountry(f as DiscoverFilter, code as string) {
  * @example
  *   $f = tmdb.releasedBetween($f, "2020-01-01", "");   # since 2020
  */
-export func releasedBetween(f as DiscoverFilter, earliest as string, latest as string) {
+export func releasedBetween(
+    f as DiscoverFilter,
+    earliest as string,
+    latest as string) as DiscoverFilter {
     def lo as string init strings.trim($earliest);
     def hi as string init strings.trim($latest);
     if ($lo == "" and $hi == "") {
@@ -450,7 +453,7 @@ export func releasedBetween(f as DiscoverFilter, earliest as string, latest as s
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the year is outside 1800..2200
  */
-export func releasedInYear(f as DiscoverFilter, year as int) {
+export func releasedInYear(f as DiscoverFilter, year as int) as DiscoverFilter {
     return setCriterion($f, "year", convert.toString(ensureYear($year)));
 }
 
@@ -466,7 +469,7 @@ export func releasedInYear(f as DiscoverFilter, year as int) {
  * @example
  *   $f = tmdb.withMinVotes(tmdb.ratedAtLeast($f, 7.5), 1000);
  */
-export func ratedAtLeast(f as DiscoverFilter, score as float) {
+export func ratedAtLeast(f as DiscoverFilter, score as float) as DiscoverFilter {
     return setCriterion($f, "ratingFrom", convert.toString(ensureScore($score)));
 }
 
@@ -478,7 +481,7 @@ export func ratedAtLeast(f as DiscoverFilter, score as float) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the score is outside 0..10
  */
-export func ratedAtMost(f as DiscoverFilter, score as float) {
+export func ratedAtMost(f as DiscoverFilter, score as float) as DiscoverFilter {
     return setCriterion($f, "ratingTo", convert.toString(ensureScore($score)));
 }
 
@@ -493,7 +496,7 @@ export func ratedAtMost(f as DiscoverFilter, score as float) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the count is negative
  */
-export func withMinVotes(f as DiscoverFilter, votes as int) {
+export func withMinVotes(f as DiscoverFilter, votes as int) as DiscoverFilter {
     if ($votes < 0) {
         raiseError("the vote floor must not be negative, got " + convert.toString($votes));
     }
@@ -514,7 +517,10 @@ export func withMinVotes(f as DiscoverFilter, votes as int) {
  * @example
  *   $f = tmdb.runningBetween($f, 0, 100);   # at most 100 minutes
  */
-export func runningBetween(f as DiscoverFilter, minMinutes as int, maxMinutes as int) {
+export func runningBetween(
+    f as DiscoverFilter,
+    minMinutes as int,
+    maxMinutes as int) as DiscoverFilter {
     if ($minMinutes < 0 or $maxMinutes < 0) {
         raiseError("a runtime bound must not be negative");
     }
@@ -547,7 +553,10 @@ export func runningBetween(f as DiscoverFilter, minMinutes as int, maxMinutes as
  * @example
  *   $f = tmdb.availableOn($f, [8], "DE");   # on Netflix in Germany
  */
-export func availableOn(f as DiscoverFilter, providerIds as list of int, watchRegion as string) {
+export func availableOn(
+    f as DiscoverFilter,
+    providerIds as list of int,
+    watchRegion as string) as DiscoverFilter {
     def region as string init strings.upper(ensureText($watchRegion, "watch region"));
     if (not isCountryCode($region)) {
         raiseError("the watch region must be a two-letter country code, got \"" +
@@ -570,7 +579,7 @@ export func availableOn(f as DiscoverFilter, providerIds as list of int, watchRe
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the list is empty or holds a non-positive id
  */
-export func notAvailableOn(f as DiscoverFilter, providerIds as list of int) {
+export func notAvailableOn(f as DiscoverFilter, providerIds as list of int) as DiscoverFilter {
     return setCriterion($f, "notWatchProviders", joinIds($providerIds, ",", "provider"));
 }
 
@@ -588,7 +597,7 @@ export func notAvailableOn(f as DiscoverFilter, providerIds as list of int) {
  * @example
  *   $f = tmdb.withMonetization($f, [tmdb.MONETIZATION_FLATRATE, tmdb.MONETIZATION_FREE]);
  */
-export func withMonetization(f as DiscoverFilter, kinds as list of string) {
+export func withMonetization(f as DiscoverFilter, kinds as list of string) as DiscoverFilter {
     if (len($kinds) == 0) {
         raiseError("at least one monetization kind is required");
     }
@@ -624,7 +633,10 @@ export func withMonetization(f as DiscoverFilter, kinds as list of string) {
  * @throws {Error} kind "tmdb" when the country is not two letters or the
  *                 certification is blank
  */
-export func ratedFor(f as DiscoverFilter, country as string, certification as string) {
+export func ratedFor(
+    f as DiscoverFilter,
+    country as string,
+    certification as string) as DiscoverFilter {
     def next as DiscoverFilter init certificationCountry($f, $country);
     return setCriterion($next, "certification", ensureText($certification, "certification"));
 }
@@ -641,7 +653,10 @@ export func ratedFor(f as DiscoverFilter, country as string, certification as st
  * @throws {Error} kind "tmdb" when the country is not two letters or the
  *                 certification is blank
  */
-export func ratedUpTo(f as DiscoverFilter, country as string, certification as string) {
+export func ratedUpTo(
+    f as DiscoverFilter,
+    country as string,
+    certification as string) as DiscoverFilter {
     def next as DiscoverFilter init certificationCountry($f, $country);
     return setCriterion($next, "certificationTo", ensureText($certification, "certification"));
 }
@@ -656,7 +671,7 @@ export func ratedUpTo(f as DiscoverFilter, country as string, certification as s
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the status is outside 0..5
  */
-export func withShowStatus(f as DiscoverFilter, status as int) {
+export func withShowStatus(f as DiscoverFilter, status as int) as DiscoverFilter {
     if ($status < SHOW_STATUS_RETURNING or $status > SHOW_STATUS_PILOT) {
         raiseError("the series status must be one of the SHOW_STATUS_* constants (0..5), got " +
             convert.toString($status));
@@ -675,7 +690,7 @@ export func withShowStatus(f as DiscoverFilter, status as int) {
  * @return {DiscoverFilter} the copy
  * @throws {Error} kind "tmdb" when the type is outside 0..6
  */
-export func withShowType(f as DiscoverFilter, kind as int) {
+export func withShowType(f as DiscoverFilter, kind as int) as DiscoverFilter {
     if ($kind < SHOW_TYPE_DOCUMENTARY or $kind > SHOW_TYPE_VIDEO) {
         raiseError("the series type must be one of the SHOW_TYPE_* constants (0..6), got " +
             convert.toString($kind));
@@ -699,7 +714,7 @@ export func withShowType(f as DiscoverFilter, kind as int) {
  *       io.printf("%s=%s\n", $name, $wire[$name]);
  *   }
  */
-export func filterParams(f as DiscoverFilter, forShows as bool) {
+export func filterParams(f as DiscoverFilter, forShows as bool) as map of string to string {
     def params as map of string to string init {};
     for (def key in $f.criteria) {
         $params[wireName($key, $forShows)] = wireValue($key, $f.criteria[$key], $forShows);
@@ -720,7 +735,7 @@ export func filterParams(f as DiscoverFilter, forShows as bool) {
  * @throws {Error} kind "tmdb" when the filter carries a series-only criterion,
  *                 the page is outside 1..`MAX_PAGE`, or the request fails
  */
-export func discoverMovies(c as Client, f as DiscoverFilter, page as int) {
+export func discoverMovies(c as Client, f as DiscoverFilter, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, "/3/discover/movie", discoverParams($c, $f, $page, false)));
 }
 
@@ -736,7 +751,7 @@ export func discoverMovies(c as Client, f as DiscoverFilter, page as int) {
  * @throws {Error} kind "tmdb" when the filter carries a film-only criterion,
  *                 the page is outside 1..`MAX_PAGE`, or the request fails
  */
-export func discoverShows(c as Client, f as DiscoverFilter, page as int) {
+export func discoverShows(c as Client, f as DiscoverFilter, page as int) as ShowPage {
     return showPageFrom(apiGet($c, "/3/discover/tv", discoverParams($c, $f, $page, true)));
 }
 
@@ -753,7 +768,10 @@ export func discoverShows(c as Client, f as DiscoverFilter, page as int) {
  * @throws {Error} kind "tmdb" on a bad filter, a non-positive budget, or a
  *                 failed request
  */
-export func discoverMoviesAll(c as Client, f as DiscoverFilter, maxPages as int) {
+export func discoverMoviesAll(
+    c as Client,
+    f as DiscoverFilter,
+    maxPages as int) as list of MovieSummary {
     ensureBudget($maxPages);
     def out as list of MovieSummary init [];
     def page as int init 1;
@@ -782,7 +800,10 @@ export func discoverMoviesAll(c as Client, f as DiscoverFilter, maxPages as int)
  * @throws {Error} kind "tmdb" on a bad filter, a non-positive budget, or a
  *                 failed request
  */
-export func discoverShowsAll(c as Client, f as DiscoverFilter, maxPages as int) {
+export func discoverShowsAll(
+    c as Client,
+    f as DiscoverFilter,
+    maxPages as int) as list of ShowSummary {
     ensureBudget($maxPages);
     def out as list of ShowSummary init [];
     def page as int init 1;

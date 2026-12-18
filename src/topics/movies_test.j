@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - white-box tests for the movies topic.
 # Spliced into tmdb_test.j via include - run with:
@@ -214,7 +214,8 @@ func testDirectorOfAnEmptyCrew() {
 }
 
 func testCrewNamedIsCaseInsensitiveAndValidates() {
-    def credits as Credits init creditsFrom(json.decode('{"id": 1, "cast": [], "crew": [{"name": "A", "job": "Director"}]}'));
+    def credits as Credits init creditsFrom(json.decode('{"id": 1, "cast": [], ' +
+        '"crew": [{"name": "A", "job": "Director"}]}'));
     testing.assertEqual(crewNamed($credits, "director"), ["A"]);
     testing.assertThrows("crewNamedNothing", "tmdb");
 }

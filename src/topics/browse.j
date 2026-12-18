@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the whole-catalogue views: trending, genres, certifications,
 # watch providers, and the change feeds.
@@ -83,7 +83,7 @@ export def struct ChangePage {
  * @throws {Error} kind "tmdb" on an unknown window, a bad page, or a
  *                 transport failure
  */
-export func trendingAll(c as Client, window as string, page as int) {
+export func trendingAll(c as Client, window as string, page as int) as MediaPage {
     return mediaPageFrom(
         apiGet($c, trendingPath("all", $window), pageParams($c, $page)),
         MediaKind.Unknown);
@@ -99,7 +99,7 @@ export func trendingAll(c as Client, window as string, page as int) {
  * @throws {Error} kind "tmdb" on an unknown window, a bad page, or a
  *                 transport failure
  */
-export func trendingMovies(c as Client, window as string, page as int) {
+export func trendingMovies(c as Client, window as string, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, trendingPath("movie", $window), pageParams($c, $page)));
 }
 
@@ -113,7 +113,7 @@ export func trendingMovies(c as Client, window as string, page as int) {
  * @throws {Error} kind "tmdb" on an unknown window, a bad page, or a
  *                 transport failure
  */
-export func trendingShows(c as Client, window as string, page as int) {
+export func trendingShows(c as Client, window as string, page as int) as ShowPage {
     return showPageFrom(apiGet($c, trendingPath("tv", $window), pageParams($c, $page)));
 }
 
@@ -127,7 +127,7 @@ export func trendingShows(c as Client, window as string, page as int) {
  * @throws {Error} kind "tmdb" on an unknown window, a bad page, or a
  *                 transport failure
  */
-export func trendingPeople(c as Client, window as string, page as int) {
+export func trendingPeople(c as Client, window as string, page as int) as PersonPage {
     return personPageFrom(apiGet($c, trendingPath("person", $window), pageParams($c, $page)));
 }
 
@@ -143,7 +143,7 @@ export func trendingPeople(c as Client, window as string, page as int) {
  * @example
  *   def names as map of string to string init tmdb.genreIndex(tmdb.movieGenres($c));
  */
-export func movieGenres(c as Client) {
+export func movieGenres(c as Client) as list of Genre {
     return genresFrom(apiGet($c, "/3/genre/movie/list", localeParams($c)), "/genres");
 }
 
@@ -157,7 +157,7 @@ export func movieGenres(c as Client) {
  * @return {list of Genre} the series genres, named in the client's language
  * @throws {Error} kind "tmdb" on a transport failure
  */
-export func showGenres(c as Client) {
+export func showGenres(c as Client) as list of Genre {
     return genresFrom(apiGet($c, "/3/genre/tv/list", localeParams($c)), "/genres");
 }
 
@@ -171,7 +171,7 @@ export func showGenres(c as Client) {
  * @return {list of CertificationGroup} one entry per country
  * @throws {Error} kind "tmdb" on a transport failure
  */
-export func movieCertifications(c as Client) {
+export func movieCertifications(c as Client) as list of CertificationGroup {
     return certificationsFrom(apiGet($c, "/3/certification/movie/list", {}));
 }
 
@@ -182,7 +182,7 @@ export func movieCertifications(c as Client) {
  * @return {list of CertificationGroup} one entry per country
  * @throws {Error} kind "tmdb" on a transport failure
  */
-export func showCertifications(c as Client) {
+export func showCertifications(c as Client) as list of CertificationGroup {
     return certificationsFrom(apiGet($c, "/3/certification/tv/list", {}));
 }
 
@@ -196,7 +196,7 @@ export func showCertifications(c as Client) {
  * @return {list of Country} the countries, with names
  * @throws {Error} kind "tmdb" on a transport failure
  */
-export func providerRegions(c as Client) {
+export func providerRegions(c as Client) as list of Country {
     return countriesFrom(apiGet($c, "/3/watch/providers/regions", localeParams($c)), "/results");
 }
 
@@ -211,7 +211,7 @@ export func providerRegions(c as Client) {
  * @return {list of WatchProvider} the services, in TMDB's display order
  * @throws {Error} kind "tmdb" on a bad region or a transport failure
  */
-export func movieProviders(c as Client, watchRegion as string) {
+export func movieProviders(c as Client, watchRegion as string) as list of WatchProvider {
     return watchProvidersFrom(
         apiGet($c, "/3/watch/providers/movie", providerParams($c, $watchRegion)),
         "/results");
@@ -225,7 +225,7 @@ export func movieProviders(c as Client, watchRegion as string) {
  * @return {list of WatchProvider} the services, in TMDB's display order
  * @throws {Error} kind "tmdb" on a bad region or a transport failure
  */
-export func showProviders(c as Client, watchRegion as string) {
+export func showProviders(c as Client, watchRegion as string) as list of WatchProvider {
     return watchProvidersFrom(
         apiGet($c, "/3/watch/providers/tv", providerParams($c, $watchRegion)),
         "/results");
@@ -245,7 +245,11 @@ export func showProviders(c as Client, watchRegion as string) {
  * @throws {Error} kind "tmdb" on a malformed date, a bad page, or a
  *                 transport failure
  */
-export func changedMovies(c as Client, startDate as string, endDate as string, page as int) {
+export func changedMovies(
+    c as Client,
+    startDate as string,
+    endDate as string,
+    page as int) as ChangePage {
     return changePageFrom(apiGet(
         $c,
         "/3/movie/changes",
@@ -263,7 +267,11 @@ export func changedMovies(c as Client, startDate as string, endDate as string, p
  * @throws {Error} kind "tmdb" on a malformed date, a bad page, or a
  *                 transport failure
  */
-export func changedShows(c as Client, startDate as string, endDate as string, page as int) {
+export func changedShows(
+    c as Client,
+    startDate as string,
+    endDate as string,
+    page as int) as ChangePage {
     return changePageFrom(apiGet(
         $c,
         "/3/tv/changes",
@@ -281,7 +289,11 @@ export func changedShows(c as Client, startDate as string, endDate as string, pa
  * @throws {Error} kind "tmdb" on a malformed date, a bad page, or a
  *                 transport failure
  */
-export func changedPeople(c as Client, startDate as string, endDate as string, page as int) {
+export func changedPeople(
+    c as Client,
+    startDate as string,
+    endDate as string,
+    page as int) as ChangePage {
     return changePageFrom(apiGet(
         $c,
         "/3/person/changes",
@@ -297,7 +309,9 @@ export func changedPeople(c as Client, startDate as string, endDate as string, p
  * @param region {string} the two-letter country code
  * @return {list of Certification} that country's ratings, empty when absent
  */
-export func certificationsIn(groups as list of CertificationGroup, region as string) {
+export func certificationsIn(
+    groups as list of CertificationGroup,
+    region as string) as list of Certification {
     def wanted as string init strings.upper(strings.trim($region));
     for (def group in $groups) {
         if (strings.upper($group.region) == $wanted) {

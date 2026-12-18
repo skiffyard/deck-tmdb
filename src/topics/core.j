@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the client, request plumbing, shared validation and JSON readers.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -144,7 +144,7 @@ export def struct Client {
  * @example
  *   def c as tmdb.Client init tmdb.client("eyJhbGciOiJIUzI1NiJ9...");
  */
-export func client(readAccessToken as string) {
+export func client(readAccessToken as string) as Client {
     def token as string init ensureText($readAccessToken, "read access token");
     def c as Client init blankClient();
     $c.token = $token;
@@ -162,7 +162,7 @@ export func client(readAccessToken as string) {
  * @return {Client} a v3-only client
  * @throws {Error} kind "tmdb" when the key is blank
  */
-export func clientFromApiKey(apiKey as string) {
+export func clientFromApiKey(apiKey as string) as Client {
     def key as string init ensureText($apiKey, "API key");
     def c as Client init blankClient();
     $c.apiKey = $key;
@@ -184,7 +184,7 @@ export func clientFromApiKey(apiKey as string) {
  *   # TMDB_ACCESS_TOKEN=eyJ... jennifer run app.j
  *   def c as tmdb.Client init tmdb.clientFromEnv();
  */
-export func clientFromEnv() {
+export func clientFromEnv() as Client {
     def token as string init strings.trim(os.getEnv("TMDB_ACCESS_TOKEN"));
     def key as string init strings.trim(os.getEnv("TMDB_API_KEY"));
     if ($token == "" and $key == "") {
@@ -227,7 +227,7 @@ export func clientFromEnv() {
  * @throws {Error} kind "tmdb" when the tag is blank or not `xx`, `xxx`,
  *                 `xx-YY` or `xxx-YY`
  */
-export func withLanguage(c as Client, language as string) {
+export func withLanguage(c as Client, language as string) as Client {
     def tag as string init ensureText($language, "language");
     if (not isLanguageTag($tag)) {
         raiseError("the language must look like \"en\" or \"en-US\", got \"" + $tag + "\"");
@@ -249,7 +249,7 @@ export func withLanguage(c as Client, language as string) {
  * @return {Client} the copy
  * @throws {Error} kind "tmdb" when the code is neither empty nor two letters
  */
-export func withRegion(c as Client, region as string) {
+export func withRegion(c as Client, region as string) as Client {
     def code as string init strings.upper(strings.trim($region));
     if ($code != "" and not isCountryCode($code)) {
         raiseError("the region must be a two-letter country code, got \"" + $code + "\"");
@@ -273,7 +273,7 @@ export func withRegion(c as Client, region as string) {
  *   def granted as tmdb.AccessToken init tmdb.accessToken($c, $approved);
  *   $c = tmdb.withUserToken($c, $granted.accessToken);
  */
-export func withUserToken(c as Client, userToken as string) {
+export func withUserToken(c as Client, userToken as string) as Client {
     def next as Client init $c;
     $next.userToken = strings.trim($userToken);
     return $next;
@@ -289,7 +289,7 @@ export func withUserToken(c as Client, userToken as string) {
  * @param enabled {bool} true to include adult titles
  * @return {Client} the copy
  */
-export func withAdult(c as Client, enabled as bool) {
+export func withAdult(c as Client, enabled as bool) as Client {
     def next as Client init $c;
     $next.includeAdult = $enabled;
     return $next;
@@ -303,7 +303,7 @@ export func withAdult(c as Client, enabled as bool) {
  * @return {Client} the copy
  * @throws {Error} kind "tmdb" when the timeout is negative
  */
-export func withTimeout(c as Client, timeoutMs as int) {
+export func withTimeout(c as Client, timeoutMs as int) as Client {
     if ($timeoutMs < 0) {
         raiseError("the timeout must not be negative");
     }
@@ -324,7 +324,7 @@ export func withTimeout(c as Client, timeoutMs as int) {
  * @return {Client} the copy
  * @throws {Error} kind "tmdb" when the budget is negative
  */
-export func withRetries(c as Client, retries as int) {
+export func withRetries(c as Client, retries as int) as Client {
     if ($retries < 0) {
         raiseError("the retry budget must not be negative");
     }
@@ -346,7 +346,7 @@ export func withRetries(c as Client, retries as int) {
  * @example
  *   $c = tmdb.withBackoff(tmdb.withRetries($c, 5), 2000);
  */
-export func withBackoff(c as Client, backoffMs as int) {
+export func withBackoff(c as Client, backoffMs as int) as Client {
     if ($backoffMs < 0) {
         raiseError("the retry backoff must not be negative");
     }
@@ -373,7 +373,7 @@ export func withBackoff(c as Client, backoffMs as int) {
  * @param enabled {bool} true to print requests
  * @return {Client} the copy
  */
-export func setVerbose(c as Client, enabled as bool) {
+export func setVerbose(c as Client, enabled as bool) as Client {
     def next as Client init $c;
     $next.verbose = $enabled;
     return $next;
@@ -385,7 +385,7 @@ export func setVerbose(c as Client, enabled as bool) {
  * @param c {Client} the client to inspect
  * @return {bool} the verbose flag
  */
-export func isVerbose(c as Client) {
+export func isVerbose(c as Client) as bool {
     return $c.verbose;
 }
 
@@ -398,7 +398,7 @@ export func isVerbose(c as Client) {
  * @param c {Client} the client to inspect
  * @return {bool} true when a bearer token is set
  */
-export func hasBearer(c as Client) {
+export func hasBearer(c as Client) as bool {
     return activeToken($c) != "";
 }
 
@@ -408,7 +408,7 @@ export func hasBearer(c as Client) {
  * @param c {Client} the client to inspect
  * @return {bool} true when a user access token is set
  */
-export func hasUser(c as Client) {
+export func hasUser(c as Client) as bool {
     return $c.userToken != "";
 }
 
@@ -431,7 +431,7 @@ export func hasUser(c as Client) {
  *   def v as json.Value init tmdb.call($c, "/3/movie/550/lists", {"page": "1"});
  *   io.printf("in %d lists\n", json.asInt($v, "/total_results"));
  */
-export func call(c as Client, path as string, params as map of string to string) {
+export func call(c as Client, path as string, params as map of string to string) as json.Value {
     return apiGet($c, ensurePath($path), $params);
 }
 
@@ -448,7 +448,7 @@ export func call(c as Client, path as string, params as map of string to string)
  *                 a body that is not JSON; a `net.NetError` (kind "net") when
  *                 the server cannot be reached
  */
-export func callPost(c as Client, path as string, body as json.Value) {
+export func callPost(c as Client, path as string, body as json.Value) as json.Value {
     return apiPost($c, ensurePath($path), $body);
 }
 
@@ -465,7 +465,7 @@ export func callPost(c as Client, path as string, body as json.Value) {
  *                 a body that is not JSON; a `net.NetError` (kind "net") when
  *                 the server cannot be reached
  */
-export func callPut(c as Client, path as string, body as json.Value) {
+export func callPut(c as Client, path as string, body as json.Value) as json.Value {
     return apiPut($c, ensurePath($path), $body);
 }
 
@@ -483,7 +483,7 @@ export func callPut(c as Client, path as string, body as json.Value) {
  *                 a body that is not JSON; a `net.NetError` (kind "net") when
  *                 the server cannot be reached
  */
-export func callDelete(c as Client, path as string, body as json.Value) {
+export func callDelete(c as Client, path as string, body as json.Value) as json.Value {
     return apiDelete($c, ensurePath($path), $body);
 }
 
@@ -496,7 +496,7 @@ export func callDelete(c as Client, path as string, body as json.Value) {
  * @param kind {MediaKind} the kind to name
  * @return {string} TMDB's `media_type` string, "" for `Unknown`
  */
-export func mediaKindName(kind as MediaKind) {
+export func mediaKindName(kind as MediaKind) as string {
     match ($kind) {
         when Movie { return "movie"; }
         when Show { return "tv"; }
@@ -518,7 +518,7 @@ export func mediaKindName(kind as MediaKind) {
  * @param name {string} a `media_type` string, e.g. "tv"
  * @return {MediaKind} the matching kind, or `Unknown`
  */
-export func parseMediaKind(name as string) {
+export func parseMediaKind(name as string) as MediaKind {
     match (strings.lower(strings.trim($name))) {
         when "movie" { return MediaKind.Movie; }
         when "tv" { return MediaKind.Show; }
@@ -542,7 +542,7 @@ export func parseMediaKind(name as string) {
  * @example
  *   io.printf("%s (%s)\n", $m.title, tmdb.year($m.releaseDate));
  */
-export func year(date as string) {
+export func year(date as string) as string {
     def text as string init strings.trim($date);
     if (len($text) < 4) {
         return "";
@@ -580,9 +580,12 @@ func blankClient() {
  * safe to read once the kind matches.
  *
  * @field kind {string} always `"tmdb"`
- * @field message {string} what went wrong; a refusal names the request, `HTTP <status>` and TMDB's `status_message`
- * @field status {int} the HTTP status TMDB answered (401, 404, 429, ...); 0 when the failure is not a refused request
- * @field statusCode {int} TMDB's own `status_code` from the refusal body (7 an invalid key, 34 not found, ...); 0 when it gave none
+ * @field message {string} what went wrong; a refusal names the request, `HTTP <status>` and TMDB's
+ *   `status_message`
+ * @field status {int} the HTTP status TMDB answered (401, 404, 429, ...); 0 when the failure is not
+ *   a refused request
+ * @field statusCode {int} TMDB's own `status_code` from the refusal body (7 an invalid key, 34 not
+ *   found, ...); 0 when it gave none
  */
 export def struct TmdbError {
     kind as string,

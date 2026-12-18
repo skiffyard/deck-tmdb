@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the /search endpoints.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -22,7 +22,7 @@
  * @throws {Error} kind "tmdb" on a blank query, a page outside 1..`MAX_PAGE`,
  *                 or a failed request
  */
-export func searchMovies(c as Client, query as string, page as int) {
+export func searchMovies(c as Client, query as string, page as int) as MoviePage {
     return moviePageFrom(apiGet($c, "/3/search/movie", searchParams($c, $query, $page)));
 }
 
@@ -41,7 +41,11 @@ export func searchMovies(c as Client, query as string, page as int) {
  * @throws {Error} kind "tmdb" on a blank query, a year outside 1800..2200, a
  *                 page outside 1..`MAX_PAGE`, or a failed request
  */
-export func searchMoviesInYear(c as Client, query as string, year as int, page as int) {
+export func searchMoviesInYear(
+    c as Client,
+    query as string,
+    year as int,
+    page as int) as MoviePage {
     def params as map of string to string init searchParams($c, $query, $page);
     $params["primary_release_year"] = convert.toString(ensureYear($year));
     return moviePageFrom(apiGet($c, "/3/search/movie", $params));
@@ -57,7 +61,7 @@ export func searchMoviesInYear(c as Client, query as string, year as int, page a
  * @throws {Error} kind "tmdb" on a blank query, a page outside 1..`MAX_PAGE`,
  *                 or a failed request
  */
-export func searchShows(c as Client, query as string, page as int) {
+export func searchShows(c as Client, query as string, page as int) as ShowPage {
     return showPageFrom(apiGet($c, "/3/search/tv", searchParams($c, $query, $page)));
 }
 
@@ -75,7 +79,7 @@ export func searchShows(c as Client, query as string, page as int) {
  * @throws {Error} kind "tmdb" on a blank query, a year outside 1800..2200, a
  *                 page outside 1..`MAX_PAGE`, or a failed request
  */
-export func searchShowsInYear(c as Client, query as string, year as int, page as int) {
+export func searchShowsInYear(c as Client, query as string, year as int, page as int) as ShowPage {
     def params as map of string to string init searchParams($c, $query, $page);
     $params["first_air_date_year"] = convert.toString(ensureYear($year));
     return showPageFrom(apiGet($c, "/3/search/tv", $params));
@@ -95,7 +99,7 @@ export func searchShowsInYear(c as Client, query as string, year as int, page as
  * @throws {Error} kind "tmdb" on a blank query, a page outside 1..`MAX_PAGE`,
  *                 or a failed request
  */
-export func searchPeople(c as Client, query as string, page as int) {
+export func searchPeople(c as Client, query as string, page as int) as PersonPage {
     return personPageFrom(apiGet($c, "/3/search/person", searchParams($c, $query, $page)));
 }
 
@@ -112,7 +116,7 @@ export func searchPeople(c as Client, query as string, page as int) {
  * @throws {Error} kind "tmdb" on a blank query, a page outside 1..`MAX_PAGE`,
  *                 or a failed request
  */
-export func searchMulti(c as Client, query as string, page as int) {
+export func searchMulti(c as Client, query as string, page as int) as MediaPage {
     return mediaPageFrom(
         apiGet($c, "/3/search/multi", searchParams($c, $query, $page)),
         MediaKind.Unknown);
@@ -130,7 +134,7 @@ export func searchMulti(c as Client, query as string, page as int) {
  * @throws {Error} kind "tmdb" on a blank query, a page outside 1..`MAX_PAGE`,
  *                 or a failed request
  */
-export func searchCollections(c as Client, query as string, page as int) {
+export func searchCollections(c as Client, query as string, page as int) as CollectionPage {
     return collectionPageFrom(apiGet($c, "/3/search/collection", searchParams($c, $query, $page)));
 }
 
@@ -147,7 +151,7 @@ export func searchCollections(c as Client, query as string, page as int) {
  * @throws {Error} kind "tmdb" on a blank query, a page outside 1..`MAX_PAGE`,
  *                 or a failed request
  */
-export func searchCompanies(c as Client, query as string, page as int) {
+export func searchCompanies(c as Client, query as string, page as int) as CompanyPage {
     def params as map of string to string init {
         "query": ensureText($query, "search query"),
         "page": convert.toString(ensurePage($page))
@@ -172,7 +176,7 @@ export func searchCompanies(c as Client, query as string, page as int) {
  *   def f as tmdb.DiscoverFilter init tmdb.withKeywords(
  *       tmdb.discoverFilter(), [$tags.results[0].id]);
  */
-export func searchKeywords(c as Client, query as string, page as int) {
+export func searchKeywords(c as Client, query as string, page as int) as KeywordPage {
     def params as map of string to string init {
         "query": ensureText($query, "search query"),
         "page": convert.toString(ensurePage($page))
@@ -194,7 +198,7 @@ export func searchKeywords(c as Client, query as string, page as int) {
  * @throws {Error} kind "tmdb" on a blank query, a non-positive budget, or a
  *                 failed request
  */
-export func searchMoviesAll(c as Client, query as string, maxPages as int) {
+export func searchMoviesAll(c as Client, query as string, maxPages as int) as list of MovieSummary {
     ensureBudget($maxPages);
     def out as list of MovieSummary init [];
     def page as int init 1;
@@ -223,7 +227,7 @@ export func searchMoviesAll(c as Client, query as string, maxPages as int) {
  * @throws {Error} kind "tmdb" on a blank query, a non-positive budget, or a
  *                 failed request
  */
-export func searchShowsAll(c as Client, query as string, maxPages as int) {
+export func searchShowsAll(c as Client, query as string, maxPages as int) as list of ShowSummary {
     ensureBudget($maxPages);
     def out as list of ShowSummary init [];
     def page as int init 1;

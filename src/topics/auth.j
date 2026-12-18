@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the v4 user approval flow.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -66,7 +66,7 @@ export def struct AccessToken {
  *   def pending as tmdb.RequestToken init tmdb.requestToken($c);
  *   io.printf("approve at: %s\n", tmdb.approvalUrl($pending.requestToken));
  */
-export func requestToken(c as Client) {
+export func requestToken(c as Client) as RequestToken {
     return requestTokenBody($c, json.map());
 }
 
@@ -83,7 +83,7 @@ export func requestToken(c as Client) {
  * @throws {Error} kind "tmdb" on a blank redirect, no bearer token, or a
  *                 transport failure
  */
-export func requestTokenWithRedirect(c as Client, redirectTo as string) {
+export func requestTokenWithRedirect(c as Client, redirectTo as string) as RequestToken {
     def body as json.Value init json.set(
         json.map(),
         "/redirect_to",
@@ -101,7 +101,7 @@ export func requestTokenWithRedirect(c as Client, redirectTo as string) {
  * @return {string} the approval URL
  * @throws {Error} kind "tmdb" when the token is blank
  */
-export func approvalUrl(token as string) {
+export func approvalUrl(token as string) as string {
     def value as string init ensureText($token, "request token");
     return APPROVAL_BASE + "?request_token=" + uri.encode($value);
 }
@@ -122,7 +122,7 @@ export func approvalUrl(token as string) {
  *   def granted as tmdb.AccessToken init tmdb.accessToken($c, $pending.requestToken);
  *   $c = tmdb.withUserToken($c, $granted.accessToken);
  */
-export func accessToken(c as Client, approvedToken as string) {
+export func accessToken(c as Client, approvedToken as string) as AccessToken {
     requireBearer($c, "accessToken");
     def body as json.Value init json.set(
         json.map(),
@@ -151,7 +151,7 @@ export func accessToken(c as Client, approvedToken as string) {
  * @throws {Error} kind "tmdb" on a blank token, no bearer token, or a
  *                 transport failure
  */
-export func logout(c as Client, userToken as string) {
+export func logout(c as Client, userToken as string) as StatusResponse {
     requireBearer($c, "logout");
     def body as json.Value init json.set(
         json.map(),

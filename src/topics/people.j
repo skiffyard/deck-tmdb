@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the /person endpoints: one person, their filmography, their photos.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -144,7 +144,7 @@ export def struct PersonBundle {
  *   def p as tmdb.Person init tmdb.person($c, 31);
  *   io.printf("%s, born %s in %s\n", $p.name, $p.birthday, $p.placeOfBirth);
  */
-export func person(c as Client, personId as int) {
+export func person(c as Client, personId as int) as Person {
     return personFrom(apiGet($c, personPath($personId, ""), localeParams($c)));
 }
 
@@ -163,7 +163,7 @@ export func person(c as Client, personId as int) {
  *   def b as tmdb.PersonBundle init tmdb.personBundle($c, 31);
  *   io.printf("%s: %d acting credits\n", $b.person.name, len($b.credits.cast));
  */
-export func personBundle(c as Client, personId as int) {
+export func personBundle(c as Client, personId as int) as PersonBundle {
     def params as map of string to string init localeParams($c);
     $params["append_to_response"] = strings.join(PERSON_APPENDICES, ",");
     def reply as json.Value init apiGet($c, personPath($personId, ""), $params);
@@ -187,7 +187,7 @@ export func personBundle(c as Client, personId as int) {
  *       io.printf("%s (%s) - %s\n", $role.title, tmdb.year($role.releaseDate), $role.character);
  *   }
  */
-export func personMovieCredits(c as Client, personId as int) {
+export func personMovieCredits(c as Client, personId as int) as PersonCredits {
     return personCreditsFrom(
         apiGet($c, personPath($personId, "/movie_credits"), localeParams($c)),
         MediaKind.Movie);
@@ -201,7 +201,7 @@ export func personMovieCredits(c as Client, personId as int) {
  * @return {PersonCredits} their series filmography
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func personShowCredits(c as Client, personId as int) {
+export func personShowCredits(c as Client, personId as int) as PersonCredits {
     return personCreditsFrom(
         apiGet($c, personPath($personId, "/tv_credits"), localeParams($c)),
         MediaKind.Show);
@@ -217,7 +217,7 @@ export func personShowCredits(c as Client, personId as int) {
  * @return {PersonCredits} every credit TMDB holds for them
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func personCombinedCredits(c as Client, personId as int) {
+export func personCombinedCredits(c as Client, personId as int) as PersonCredits {
     return personCreditsFrom(
         apiGet($c, personPath($personId, "/combined_credits"), localeParams($c)),
         MediaKind.Unknown);
@@ -231,7 +231,7 @@ export func personCombinedCredits(c as Client, personId as int) {
  * @return {Images} the profiles, in `Images.profiles`
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func personImages(c as Client, personId as int) {
+export func personImages(c as Client, personId as int) as Images {
     return imagesFrom(apiGet($c, personPath($personId, "/images"), {}));
 }
 
@@ -246,7 +246,7 @@ export func personImages(c as Client, personId as int) {
  * @return {ExternalIds} the ids
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func personExternalIds(c as Client, personId as int) {
+export func personExternalIds(c as Client, personId as int) as ExternalIds {
     return externalIdsFrom(apiGet($c, personPath($personId, "/external_ids"), {}));
 }
 
@@ -258,7 +258,7 @@ export func personExternalIds(c as Client, personId as int) {
  * @return {PersonPage} the popular people
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func popularPeople(c as Client, page as int) {
+export func popularPeople(c as Client, page as int) as PersonPage {
     return personPageFrom(apiGet($c, "/3/person/popular", pageParams($c, $page)));
 }
 
@@ -269,7 +269,7 @@ export func popularPeople(c as Client, page as int) {
  * @return {Person} the newest person record
  * @throws {Error} kind "tmdb" on a transport failure
  */
-export func latestPerson(c as Client) {
+export func latestPerson(c as Client) as Person {
     return personFrom(apiGet($c, "/3/person/latest", localeParams($c)));
 }
 
@@ -287,7 +287,9 @@ export func latestPerson(c as Client) {
  *   def directed as list of tmdb.PersonCredit init tmdb.creditsInDepartment(
  *       tmdb.personCombinedCredits($c, 525), "Directing");
  */
-export func creditsInDepartment(credits as PersonCredits, department as string) {
+export func creditsInDepartment(
+    credits as PersonCredits,
+    department as string) as list of PersonCredit {
     def wanted as string init strings.lower(ensureText($department, "department"));
     def out as list of PersonCredit init [];
     for (def entry in $credits.crew) {

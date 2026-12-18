@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # tmdb - the /tv endpoints: series, seasons, episodes, the curated lists.
 # Spliced into tmdb.j via include - not a standalone module.
@@ -385,7 +385,7 @@ export def struct ShowBundle {
  *   io.printf("%s: %d seasons, %d episodes\n",
  *       $s.name, $s.numberOfSeasons, $s.numberOfEpisodes);
  */
-export func show(c as Client, seriesId as int) {
+export func show(c as Client, seriesId as int) as Show {
     return showFrom(apiGet($c, showPath($seriesId, ""), localeParams($c)));
 }
 
@@ -404,7 +404,7 @@ export func show(c as Client, seriesId as int) {
  *   def b as tmdb.ShowBundle init tmdb.showBundle($c, 1399);
  *   io.printf("%s, %s\n", $b.show.name, tmdb.contentRatingOf($b.contentRatings, "US"));
  */
-export func showBundle(c as Client, seriesId as int) {
+export func showBundle(c as Client, seriesId as int) as ShowBundle {
     def params as map of string to string init localeParams($c);
     $params["append_to_response"] = strings.join(SHOW_APPENDICES, ",");
     def reply as json.Value init apiGet($c, showPath($seriesId, ""), $params);
@@ -434,7 +434,7 @@ export func showBundle(c as Client, seriesId as int) {
  * @return {Credits} the regular cast and crew
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showCredits(c as Client, seriesId as int) {
+export func showCredits(c as Client, seriesId as int) as Credits {
     return creditsFrom(apiGet($c, showPath($seriesId, "/credits"), localeParams($c)));
 }
 
@@ -453,7 +453,7 @@ export func showCredits(c as Client, seriesId as int) {
  *           $actor.name, $actor.roles[0].character, $actor.totalEpisodeCount);
  *   }
  */
-export func showAggregateCredits(c as Client, seriesId as int) {
+export func showAggregateCredits(c as Client, seriesId as int) as AggregateCredits {
     return aggregateCreditsFrom(apiGet(
         $c,
         showPath($seriesId, "/aggregate_credits"),
@@ -468,7 +468,7 @@ export func showAggregateCredits(c as Client, seriesId as int) {
  * @return {Images} the backdrops, posters and logos
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showImages(c as Client, seriesId as int) {
+export func showImages(c as Client, seriesId as int) as Images {
     return imagesFrom(apiGet($c, showPath($seriesId, "/images"), {}));
 }
 
@@ -480,7 +480,7 @@ export func showImages(c as Client, seriesId as int) {
  * @return {list of Video} the videos; pair with `videoUrl`
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showVideos(c as Client, seriesId as int) {
+export func showVideos(c as Client, seriesId as int) as list of Video {
     return videosFrom(apiGet($c, showPath($seriesId, "/videos"), localeParams($c)));
 }
 
@@ -492,7 +492,7 @@ export func showVideos(c as Client, seriesId as int) {
  * @return {list of Keyword} the keywords
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showKeywords(c as Client, seriesId as int) {
+export func showKeywords(c as Client, seriesId as int) as list of Keyword {
     return keywordsFrom(apiGet($c, showPath($seriesId, "/keywords"), {}), "/results");
 }
 
@@ -504,7 +504,7 @@ export func showKeywords(c as Client, seriesId as int) {
  * @return {list of ContentRating} the ratings; see `contentRatingOf`
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showContentRatings(c as Client, seriesId as int) {
+export func showContentRatings(c as Client, seriesId as int) as list of ContentRating {
     return contentRatingsFrom(apiGet($c, showPath($seriesId, "/content_ratings"), {}));
 }
 
@@ -516,7 +516,7 @@ export func showContentRatings(c as Client, seriesId as int) {
  * @return {list of EpisodeGroup} the orderings
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showEpisodeGroups(c as Client, seriesId as int) {
+export func showEpisodeGroups(c as Client, seriesId as int) as list of EpisodeGroup {
     return episodeGroupsFrom(apiGet($c, showPath($seriesId, "/episode_groups"), {}));
 }
 
@@ -530,7 +530,7 @@ export func showEpisodeGroups(c as Client, seriesId as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, or a
  *                 transport failure
  */
-export func showRecommendations(c as Client, seriesId as int, page as int) {
+export func showRecommendations(c as Client, seriesId as int, page as int) as ShowPage {
     return showPageFrom(apiGet($c, showPath($seriesId, "/recommendations"), pageParams($c, $page)));
 }
 
@@ -544,7 +544,7 @@ export func showRecommendations(c as Client, seriesId as int, page as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, or a
  *                 transport failure
  */
-export func showSimilar(c as Client, seriesId as int, page as int) {
+export func showSimilar(c as Client, seriesId as int, page as int) as ShowPage {
     return showPageFrom(apiGet($c, showPath($seriesId, "/similar"), pageParams($c, $page)));
 }
 
@@ -558,7 +558,7 @@ export func showSimilar(c as Client, seriesId as int, page as int) {
  * @throws {Error} kind "tmdb" on a non-positive id, a bad page, or a
  *                 transport failure
  */
-export func showReviews(c as Client, seriesId as int, page as int) {
+export func showReviews(c as Client, seriesId as int, page as int) as ReviewPage {
     return reviewPageFrom(apiGet($c, showPath($seriesId, "/reviews"), pageParams($c, $page)));
 }
 
@@ -570,7 +570,7 @@ export func showReviews(c as Client, seriesId as int, page as int) {
  * @return {ExternalIds} the ids
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showExternalIds(c as Client, seriesId as int) {
+export func showExternalIds(c as Client, seriesId as int) as ExternalIds {
     return externalIdsFrom(apiGet($c, showPath($seriesId, "/external_ids"), {}));
 }
 
@@ -582,7 +582,7 @@ export func showExternalIds(c as Client, seriesId as int) {
  * @return {list of Translation} every translation TMDB holds
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showTranslations(c as Client, seriesId as int) {
+export func showTranslations(c as Client, seriesId as int) as list of Translation {
     return translationsFrom(apiGet($c, showPath($seriesId, "/translations"), {}));
 }
 
@@ -594,7 +594,7 @@ export func showTranslations(c as Client, seriesId as int) {
  * @return {list of AlternativeTitle} the alternative names
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showAlternativeTitles(c as Client, seriesId as int) {
+export func showAlternativeTitles(c as Client, seriesId as int) as list of AlternativeTitle {
     return alternativeTitlesFrom(apiGet($c, showPath($seriesId, "/alternative_titles"), {}));
 }
 
@@ -609,7 +609,7 @@ export func showAlternativeTitles(c as Client, seriesId as int) {
  * @return {list of WatchOffers} one entry per country; see `offersIn`
  * @throws {Error} kind "tmdb" on a non-positive id or a transport failure
  */
-export func showWatchProviders(c as Client, seriesId as int) {
+export func showWatchProviders(c as Client, seriesId as int) as list of WatchOffers {
     return watchOffersListFrom(apiGet($c, showPath($seriesId, "/watch/providers"), {}));
 }
 
@@ -629,7 +629,7 @@ export func showWatchProviders(c as Client, seriesId as int) {
  *       io.printf("%dx%02d %s\n", $e.seasonNumber, $e.episodeNumber, $e.name);
  *   }
  */
-export func season(c as Client, seriesId as int, seasonNumber as int) {
+export func season(c as Client, seriesId as int, seasonNumber as int) as Season {
     return seasonFrom(apiGet($c, seasonPath($seriesId, $seasonNumber, ""), localeParams($c)));
 }
 
@@ -642,7 +642,7 @@ export func season(c as Client, seriesId as int, seasonNumber as int) {
  * @return {Credits} the season's credits
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
-export func seasonCredits(c as Client, seriesId as int, seasonNumber as int) {
+export func seasonCredits(c as Client, seriesId as int, seasonNumber as int) as Credits {
     return creditsFrom(apiGet(
         $c,
         seasonPath($seriesId, $seasonNumber, "/credits"),
@@ -658,7 +658,10 @@ export func seasonCredits(c as Client, seriesId as int, seasonNumber as int) {
  * @return {AggregateCredits} the rolled-up credits
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
-export func seasonAggregateCredits(c as Client, seriesId as int, seasonNumber as int) {
+export func seasonAggregateCredits(
+    c as Client,
+    seriesId as int,
+    seasonNumber as int) as AggregateCredits {
     return aggregateCreditsFrom(apiGet(
         $c,
         seasonPath($seriesId, $seasonNumber, "/aggregate_credits"),
@@ -674,7 +677,7 @@ export func seasonAggregateCredits(c as Client, seriesId as int, seasonNumber as
  * @return {Images} the season posters
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
-export func seasonImages(c as Client, seriesId as int, seasonNumber as int) {
+export func seasonImages(c as Client, seriesId as int, seasonNumber as int) as Images {
     return imagesFrom(apiGet($c, seasonPath($seriesId, $seasonNumber, "/images"), {}));
 }
 
@@ -687,7 +690,7 @@ export func seasonImages(c as Client, seriesId as int, seasonNumber as int) {
  * @return {list of Video} the videos; pair with `videoUrl`
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
-export func seasonVideos(c as Client, seriesId as int, seasonNumber as int) {
+export func seasonVideos(c as Client, seriesId as int, seasonNumber as int) as list of Video {
     return videosFrom(apiGet($c, seasonPath($seriesId, $seasonNumber, "/videos"), localeParams($c)));
 }
 
@@ -700,7 +703,7 @@ export func seasonVideos(c as Client, seriesId as int, seasonNumber as int) {
  * @return {ExternalIds} the ids
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
-export func seasonExternalIds(c as Client, seriesId as int, seasonNumber as int) {
+export func seasonExternalIds(c as Client, seriesId as int, seasonNumber as int) as ExternalIds {
     return externalIdsFrom(apiGet($c, seasonPath($seriesId, $seasonNumber, "/external_ids"), {}));
 }
 
@@ -717,7 +720,11 @@ export func seasonExternalIds(c as Client, seriesId as int, seasonNumber as int)
  *   def e as tmdb.Episode init tmdb.episode($c, 1399, 1, 1);
  *   io.printf("%s (%s), %d min\n", $e.name, $e.airDate, $e.runtime);
  */
-export func episode(c as Client, seriesId as int, seasonNumber as int, episodeNumber as int) {
+export func episode(
+    c as Client,
+    seriesId as int,
+    seasonNumber as int,
+    episodeNumber as int) as Episode {
     return episodeFrom(
         apiGet($c, episodePath($seriesId, $seasonNumber, $episodeNumber, ""), localeParams($c)),
         "");
@@ -739,7 +746,7 @@ export func episodeCredits(
     c as Client,
     seriesId as int,
     seasonNumber as int,
-    episodeNumber as int) {
+    episodeNumber as int) as Credits {
     def reply as json.Value init apiGet(
         $c,
         episodePath($seriesId, $seasonNumber, $episodeNumber, "/credits"),
@@ -761,7 +768,11 @@ export func episodeCredits(
  * @return {Images} the stills
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
-export func episodeImages(c as Client, seriesId as int, seasonNumber as int, episodeNumber as int) {
+export func episodeImages(
+    c as Client,
+    seriesId as int,
+    seasonNumber as int,
+    episodeNumber as int) as Images {
     return imagesFrom(apiGet(
         $c,
         episodePath($seriesId, $seasonNumber, $episodeNumber, "/images"),
@@ -778,7 +789,11 @@ export func episodeImages(c as Client, seriesId as int, seasonNumber as int, epi
  * @return {list of Video} the videos; pair with `videoUrl`
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
-export func episodeVideos(c as Client, seriesId as int, seasonNumber as int, episodeNumber as int) {
+export func episodeVideos(
+    c as Client,
+    seriesId as int,
+    seasonNumber as int,
+    episodeNumber as int) as list of Video {
     return videosFrom(apiGet(
         $c,
         episodePath($seriesId, $seasonNumber, $episodeNumber, "/videos"),
@@ -799,7 +814,7 @@ export func episodeExternalIds(
     c as Client,
     seriesId as int,
     seasonNumber as int,
-    episodeNumber as int) {
+    episodeNumber as int) as ExternalIds {
     return externalIdsFrom(apiGet(
         $c,
         episodePath($seriesId, $seasonNumber, $episodeNumber, "/external_ids"),
@@ -816,7 +831,7 @@ export func episodeExternalIds(
  * @return {ShowPage} the series airing today
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func airingToday(c as Client, page as int) {
+export func airingToday(c as Client, page as int) as ShowPage {
     return showPageFrom(apiGet($c, "/3/tv/airing_today", pageParams($c, $page)));
 }
 
@@ -831,7 +846,7 @@ export func airingToday(c as Client, page as int) {
  * @example
  *   tmdb.airingTodayIn($c, "Europe/Berlin", 1);
  */
-export func airingTodayIn(c as Client, timezone as string, page as int) {
+export func airingTodayIn(c as Client, timezone as string, page as int) as ShowPage {
     def params as map of string to string init pageParams($c, $page);
     $params["timezone"] = ensureText($timezone, "time zone");
     return showPageFrom(apiGet($c, "/3/tv/airing_today", $params));
@@ -845,7 +860,7 @@ export func airingTodayIn(c as Client, timezone as string, page as int) {
  * @return {ShowPage} the series on the air
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func onTheAir(c as Client, page as int) {
+export func onTheAir(c as Client, page as int) as ShowPage {
     return showPageFrom(apiGet($c, "/3/tv/on_the_air", pageParams($c, $page)));
 }
 
@@ -857,7 +872,7 @@ export func onTheAir(c as Client, page as int) {
  * @return {ShowPage} the popular series
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func popularShows(c as Client, page as int) {
+export func popularShows(c as Client, page as int) as ShowPage {
     return showPageFrom(apiGet($c, "/3/tv/popular", pageParams($c, $page)));
 }
 
@@ -869,7 +884,7 @@ export func popularShows(c as Client, page as int) {
  * @return {ShowPage} the top rated series
  * @throws {Error} kind "tmdb" on a bad page or a transport failure
  */
-export func topRatedShows(c as Client, page as int) {
+export func topRatedShows(c as Client, page as int) as ShowPage {
     return showPageFrom(apiGet($c, "/3/tv/top_rated", pageParams($c, $page)));
 }
 
@@ -880,7 +895,7 @@ export func topRatedShows(c as Client, page as int) {
  * @return {Show} the newest series record
  * @throws {Error} kind "tmdb" on a transport failure
  */
-export func latestShow(c as Client) {
+export func latestShow(c as Client) as Show {
     return showFrom(apiGet($c, "/3/tv/latest", localeParams($c)));
 }
 
@@ -893,7 +908,7 @@ export func latestShow(c as Client) {
  * @example
  *   tmdb.contentRatingOf(tmdb.showContentRatings($c, 1399), "US");   # "TV-MA"
  */
-export func contentRatingOf(ratings as list of ContentRating, region as string) {
+export func contentRatingOf(ratings as list of ContentRating, region as string) as string {
     def wanted as string init strings.upper(strings.trim($region));
     for (def entry in $ratings) {
         if (strings.upper($entry.region) == $wanted) {
@@ -916,7 +931,7 @@ export func contentRatingOf(ratings as list of ContentRating, region as string) 
  *   def third as tmdb.SeasonSummary init tmdb.seasonOf($show, 3);
  *   io.printf("%d episodes\n", $third.episodeCount);
  */
-export func seasonOf(s as Show, seasonNumber as int) {
+export func seasonOf(s as Show, seasonNumber as int) as SeasonSummary {
     for (def entry in $s.seasons) {
         if ($entry.seasonNumber == $seasonNumber) {
             return $entry;
