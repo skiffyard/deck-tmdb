@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 # pragma-jennifer-capability: net
 
 /**
@@ -13,8 +13,8 @@
  * bearer credential both accept, so one `Client` reaches both. Replies are
  * folded into value-semantic structs, and every failure is a `TmdbError`
  * (kind `"tmdb"`), except a reply over the size cap (kind `"limit"`) and a
- * server that cannot be reached (`net.NetError`, kind `"net"`). `call`, `callPost`, `callPut` and `callDelete`
- * reach endpoints without a typed verb.
+ * server that cannot be reached (`net.NetError`, kind `"net"`). `call`, `callPost`, `callPut` and
+ * `callDelete` reach endpoints without a typed verb.
  *
  * The implementation is split into topic files spliced in with `include`;
  * this file is the module boundary. The white-box tests are in
@@ -37,7 +37,6 @@
  * | `userlists` | v4 custom lists and their items |
  *
  * @module tmdb
- * @version 0.3.0
  * @license LGPL-3.0-only
  * @see https://developer.themoviedb.org/v4/reference/getting-started
  * @see https://developer.themoviedb.org/docs/getting-started
