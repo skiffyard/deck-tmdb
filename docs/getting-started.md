@@ -115,8 +115,10 @@ tmdb.searchMovies($c, "blade runner", 1);
 ## Rate limits and retries
 
 TMDB answers a throttled request with `429` and a `Retry-After` header. A
-fresh client retries a 429 or 5xx twice with exponential backoff from a 500 ms
-base, honouring a numeric `Retry-After`. Give a job that walks hundreds of
+fresh client retries a 429, or a 5xx to a GET, twice with exponential backoff
+from a 500 ms base, honouring a numeric `Retry-After`. A write (`POST`, `PUT`,
+`DELETE`) answered with a 5xx is not repeated, since it may have taken effect:
+see [Retries](errors.md#retries). Give a job that walks hundreds of
 pages more room:
 
 ```jennifer

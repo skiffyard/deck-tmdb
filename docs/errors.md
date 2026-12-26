@@ -99,13 +99,20 @@ GET https://api.themoviedb.org/3/movie/550 failed: read timed out
 - A failed item in a bulk list write: `addListItems` reports each item in
   `ItemsResponse.results`; a title already in the list fails as an item, not
   as a request.
-- A 429 or 5xx the retry policy absorbed. The error appears only when the
+- A 429, or a 5xx to a GET, the retry policy absorbed. The error appears only when the
   retry budget (default 2) is spent.
 
 ## Retries
 
-Retries apply to `429` and `5xx`, with exponential backoff honouring a numeric
-`Retry-After`; other statuses are not retried. The budget is per client:
+| Reply | GET | write (`POST`, `PUT`, `DELETE`) |
+|---|---|---|
+| `429` | retried | retried: TMDB did not process it |
+| `5xx` | retried | not retried: it may have taken effect |
+| other statuses, network failures | not retried | not retried |
+
+After a 5xx to a write, read the list or account back before sending it again:
+a second `createList` makes a second list. Retries back off exponentially and
+honour a numeric `Retry-After`, up to 30 s a wait. The budget is per client:
 
 ```jennifer
 $c = tmdb.withBackoff(tmdb.withRetries($c, 5), 2000);

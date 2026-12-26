@@ -19,6 +19,8 @@
 # `apiGet` / `apiPost` / `apiPut` / `apiDelete`; what they add is one HTTP
 # request, which is exercised against the live service rather than here.
 
+use httpd;
+use task;
 use testing;
 use maps;
 use strings;

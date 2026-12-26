@@ -299,3 +299,15 @@ func testItemStatusFold() {
 func listClient() {
     return withUserToken(client("app"), "user");
 }
+
+func testListLanguageIsTwoLetters() {
+    testing.assertEqual(listLanguage(" DE "), "de");
+    for (def bad in ["en-US", "deu", "d1", ""]) {
+        try {
+            listLanguage($bad);
+            throw Error{kind: "missed", message: $bad};
+        } catch (e) {
+            testing.assertEqual($e.kind, "tmdb");
+        }
+    }
+}

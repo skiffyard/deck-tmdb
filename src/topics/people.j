@@ -169,9 +169,9 @@ export func personBundle(c as Client, personId as int) as PersonBundle {
     def reply as json.Value init apiGet($c, personPath($personId, ""), $params);
     return PersonBundle{
         person: personFrom($reply),
-        credits: personCreditsFrom(json.get($reply, "/combined_credits"), MediaKind.Unknown),
-        images: imagesFrom(json.get($reply, "/images")),
-        externalIds: externalIdsFrom(json.get($reply, "/external_ids"))
+        credits: personCreditsFrom(appended($reply, "combined_credits"), MediaKind.Unknown),
+        images: imagesFrom(appended($reply, "images")),
+        externalIds: externalIdsFrom(appended($reply, "external_ids"))
     };
 }
 

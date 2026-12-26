@@ -485,3 +485,16 @@ func blankItem(kind as MediaKind, id as int) {
         video: false
     };
 }
+
+func testBundleWithoutAnAppendedPart() {
+    def reply as json.Value init json.decode('{"id": 1, "credits": {"id": 1}, "images": null}');
+    testing.assertEqual(json.asInt(appended($reply, "credits"), "/id"), 1);
+    testing.assertEqual(json.typeOf(appended($reply, "images")), "null");
+    try {
+        appended($reply, "watch/providers");
+        throw Error{kind: "missed", message: "a missing part passed"};
+    } catch (e) {
+        testing.assertEqual($e.kind, "tmdb");
+        testing.assertContains($e.message, "without its watch/providers");
+    }
+}

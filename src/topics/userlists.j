@@ -225,12 +225,8 @@ export func createListIn(
     def body as json.Value init json.set(json.map(), "/name", ensureText($name, "list name"));
     $body = json.set($body, "/description", strings.trim($description));
     $body = json.set($body, "/public", $isPublic);
-    def lang as string init strings.trim($language);
-    if ($lang != "") {
-        if (not isLanguageTag($lang)) {
-            raiseError("the list language must look like \"en\", got \"" + $lang + "\"");
-        }
-        $body = json.set($body, "/iso_639_1", strings.lower($lang));
+    if (strings.trim($language) != "") {
+        $body = json.set($body, "/iso_639_1", listLanguage($language));
     }
     def code as string init strings.upper(strings.trim($region));
     if ($code != "") {
@@ -572,4 +568,20 @@ func itemsResponseFrom(v as json.Value) {
         statusMessage: nodeString($v, "/status_message"),
         results: $rows
     };
+}
+
+/**
+ * Refuse a list language that is not an ISO 639-1 code.
+ *
+ * @param language {string} the candidate
+ * @return {string} the code, trimmed and lowercased
+ * @throws {Error} kind "tmdb" when it is not two letters
+ * @internal
+ */
+func listLanguage(language as string) {
+    def lang as string init strings.lower(strings.trim($language));
+    if (not regex.matches('^[a-z]{2}$', $lang)) {
+        raiseError("the list language must be two letters like \"en\", got \"" + $lang + "\"");
+    }
+    return $lang;
 }

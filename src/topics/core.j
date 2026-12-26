@@ -25,8 +25,11 @@ export def const APPROVAL_BASE as string init "https://www.themoviedb.org/auth/a
  */
 export def const DEFAULT_TIMEOUT_MS as int init 15000;
 
+# The longest wait before a write is repeated, as `http` caps a GET's.
+def const MAX_WRITE_DELAY_MS as int init 30000;
+
 /**
- * Times a fresh client retries a 429 or 5xx before giving up.
+ * Times a fresh client retries a 429, or a 5xx to a GET, before giving up.
  *
  * The `http` retry policy honours a numeric `Retry-After`, which TMDB
  * sends with a 429.
@@ -113,7 +116,7 @@ export def enum MediaKind {
  * @field region {string} two-letter release region, e.g. "US"; "" to omit
  * @field includeAdult {bool} whether search and discovery return adult titles
  * @field timeoutMs {int} per-request idle timeout in milliseconds
- * @field retries {int} retry budget for a 429 / 5xx
+ * @field retries {int} retry budget for a 429, and for a 5xx to a GET
  * @field backoffMs {int} base delay between retries, in milliseconds
  * @field verbose {bool} print each request, credentials redacted
  */
@@ -317,7 +320,8 @@ export func withTimeout(c as Client, timeoutMs as int) as Client {
 }
 
 /**
- * A copy of the client with another retry budget for a 429 or 5xx.
+ * A copy of the client with another retry budget for a 429, or a 5xx to a
+ * GET. A write is not repeated after a 5xx: it may have taken effect.
  *
  * @param c {Client} the client to copy
  * @param retries {int} retries per request, 0 to disable
@@ -846,6 +850,42 @@ func apiDelete(c as Client, path as string, body as json.Value) {
 }
 
 /**
+ * Send a request and read the reply as text. The body of a refusal that is
+ * not UTF-8 reads as "", so its status is not lost.
+ *
+ * @param r {rest.Client} the configured REST client: base URL, headers and policy
+ * @param method {string} the HTTP method
+ * @param path {string} the request path
+ * @param query {map of string to string} query parameters
+ * @param body {string} the request body, "" for none
+ * @return {rest.Response} the reply, whatever its status
+ * @throws {Error} kind "tmdb" for a 2xx reply that is not UTF-8; else as `http.sendBytes`
+ * @internal
+ */
+func exchange(
+    r as rest.Client,
+    method as string,
+    path as string,
+    query as map of string to string,
+    body as string) {
+    def reply as http.BytesResponse init http.sendBytes(
+        $method,
+        $r.baseUrl + $path + queryString($query),
+        $r.headers,
+        encoding.encode("utf-8", $body),
+        $r.options);
+    def content as string init "";
+    try {
+        $content = encoding.decode("utf-8", $reply.body);
+    } catch (e) {
+        if ($reply.status >= 200 and $reply.status < 300) {
+            raiseError("the reply is not UTF-8");
+        }
+    }
+    return rest.Response{status: $reply.status, headers: $reply.headers, body: $content};
+}
+
+/**
  * Run a GET, translating a transport error into the deck's own; a
  * `net.NetError` and a reached cap keep their kinds.
  *
@@ -860,7 +900,7 @@ func apiDelete(c as Client, path as string, body as json.Value) {
  */
 func runGet(r as rest.Client, path as string, query as map of string to string, url as string) {
     try {
-        return rest.get($r, $path, $query);
+        return exchange($r, "GET", $path, $query, "");
     } catch (e) {
         # a transport failure goes on as the net.NetError it is, fields intact
         if ($e.kind == "net") {
@@ -872,11 +912,73 @@ func runGet(r as rest.Client, path as string, query as map of string to string, 
 }
 
 /**
+ * Send a write, repeating it only after a 429, which TMDB did not process.
+ * A write answered 5xx may have taken effect, so its reply is returned.
+ *
+ * @param r {rest.Client} the configured REST client; its `maxRetries` and `backoffMs` apply
+ * @param method {string} the HTTP method
+ * @param path {string} the request path
+ * @param query {map of string to string} query parameters
+ * @param body {string} the request body
+ * @return {rest.Response} the reply, whatever its status
+ * @throws {Error} as `exchange`
+ * @internal
+ */
+func exchangeWrite(
+    r as rest.Client,
+    method as string,
+    path as string,
+    query as map of string to string,
+    body as string) {
+    def budget as int init $r.options.maxRetries;
+    # http's own retries repeat any method on a 5xx
+    $r.options.maxRetries = 0;
+    def attempt as int init 0;
+    def reply as rest.Response init exchange($r, $method, $path, $query, $body);
+    while ($reply.status == 429 and $attempt < $budget) {
+        time.sleep(time.fromMilliseconds(writeDelayMs(
+            $reply.headers,
+            $attempt,
+            $r.options.backoffMs)));
+        $attempt = $attempt + 1;
+        $reply = exchange($r, $method, $path, $query, $body);
+    }
+    return $reply;
+}
+
+/**
+ * The wait before a write is repeated: the base delay doubled per attempt,
+ * or a longer numeric `Retry-After`, at most `MAX_WRITE_DELAY_MS`.
+ *
+ * @param headers {map of string to string} the headers of the 429
+ * @param attempt {int} how many times the write was repeated so far
+ * @param baseMs {int} the base delay in milliseconds
+ * @return {int} the wait in milliseconds
+ * @internal
+ */
+func writeDelayMs(headers as map of string to string, attempt as int, baseMs as int) {
+    def delay as int init $baseMs;
+    for (def i in 0..$attempt) {
+        if ($delay < MAX_WRITE_DELAY_MS) {
+            $delay = $delay * 2;
+        }
+    }
+    if (maps.has($headers, "retry-after")) {
+        def asked as string init strings.trim($headers["retry-after"]);
+        if (regex.matches('^[0-9]{1,6}$', $asked)) {
+            $delay = math.max($delay, convert.toInt($asked) * 1000);
+        } elseif (isDigits($asked)) {
+            $delay = MAX_WRITE_DELAY_MS;
+        }
+    }
+    return math.min($delay, MAX_WRITE_DELAY_MS);
+}
+
+/**
  * Run a request that carries a body, translating a transport error.
  *
- * Uses `http.send` rather than a `rest` verb because TMDB's v4 removals
- * put a JSON body on a `DELETE`, which `rest.delete` cannot send. All
- * three body verbs take this one path.
+ * All three body verbs take this one path: TMDB's v4 removals put a JSON
+ * body on a `DELETE` too.
  *
  * @param c {Client} the client
  * @param method {string} the HTTP method
@@ -896,17 +998,10 @@ func runBody(
     query as map of string to string,
     body as json.Value,
     what as string) {
-    def url as string init API_BASE + $path + queryString($query);
-    def headers as map of string to string init requestHeaders($c);
-    $headers["Content-Type"] = "application/json;charset=utf-8";
+    def r as rest.Client init restClient($c);
+    $r.headers["Content-Type"] = "application/json;charset=utf-8";
     try {
-        def r as http.Response init http.send(
-            $method,
-            $url,
-            $headers,
-            json.encode($body),
-            requestPolicy($c));
-        return rest.Response{status: $r.status, headers: $r.headers, body: $r.body};
+        return exchangeWrite($r, $method, $path, $query, json.encode($body));
     } catch (e) {
         # a transport failure goes on as the net.NetError it is, fields intact
         if ($e.kind == "net") {
@@ -1327,7 +1422,8 @@ func boolParam(value as bool) {
  * Read a string out of a JSON document, defaulting to "".
  *
  * TMDB writes an absent value as `null` more often than it omits the key,
- * and mixes number and string ids, so a number or bool is stringified.
+ * and mixes number and string ids, so a number or bool is stringified; an
+ * integer keeps its digits whatever its size.
  *
  * @param v {json.Value} the document
  * @param ptr {string} a JSON Pointer into it
@@ -1340,7 +1436,7 @@ func nodeString(v as json.Value, ptr as string) {
     }
     match (json.typeOf($v, $ptr)) {
         when "string" { return json.asString($v, $ptr); }
-        when "int" { return convert.toString(json.asInt($v, $ptr)); }
+        when "int" { return json.encode(json.get($v, $ptr)); }
         when "float" { return convert.toString(json.asFloat($v, $ptr)); }
         when "bool" { return convert.toString(json.asBool($v, $ptr)); }
         else { return ""; }
@@ -1364,7 +1460,7 @@ func nodeInt(v as json.Value, ptr as string) {
         return 0;
     }
     match (json.typeOf($v, $ptr)) {
-        when "int" { return json.asInt($v, $ptr); }
+        when "int" { return parseIntOrZero(json.encode(json.get($v, $ptr))); }
         when "float" { return floatToIntOrZero(json.asFloat($v, $ptr)); }
         when "bool" { return boolToInt(json.asBool($v, $ptr)); }
         when "string" { return parseIntOrZero(json.asString($v, $ptr)); }
@@ -1387,7 +1483,7 @@ func nodeFloat(v as json.Value, ptr as string) {
     }
     match (json.typeOf($v, $ptr)) {
         when "float" { return json.asFloat($v, $ptr); }
-        when "int" { return convert.toFloat(json.asInt($v, $ptr)); }
+        when "int" { return parseFloatOrZero(json.encode(json.get($v, $ptr))); }
         when "string" { return parseFloatOrZero(json.asString($v, $ptr)); }
         else { return 0.0; }
     }
@@ -1411,7 +1507,7 @@ func nodeBool(v as json.Value, ptr as string) {
     }
     match (json.typeOf($v, $ptr)) {
         when "bool" { return json.asBool($v, $ptr); }
-        when "int" { return json.asInt($v, $ptr) != 0; }
+        when "int" { return nodeString($v, $ptr) != "0"; }
         when "float" { return json.asFloat($v, $ptr) != 0.0; }
         when "string" { return truthyWord(json.asString($v, $ptr)); }
         else { return false; }

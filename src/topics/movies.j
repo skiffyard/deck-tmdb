@@ -216,15 +216,15 @@ export func movieBundle(c as Client, movieId as int) as MovieBundle {
     def reply as json.Value init apiGet($c, moviePath($movieId, ""), $params);
     return MovieBundle{
         movie: movieFrom($reply),
-        credits: creditsFrom(json.get($reply, "/credits")),
-        images: imagesFrom(json.get($reply, "/images")),
-        videos: videosFrom(json.get($reply, "/videos")),
+        credits: creditsFrom(appended($reply, "credits")),
+        images: imagesFrom(appended($reply, "images")),
+        videos: videosFrom(appended($reply, "videos")),
         keywords: keywordsFrom($reply, "/keywords/keywords"),
-        externalIds: externalIdsFrom(json.get($reply, "/external_ids")),
-        recommendations: moviePageFrom(json.get($reply, "/recommendations")),
-        similar: moviePageFrom(json.get($reply, "/similar")),
-        reviews: reviewPageFrom(json.get($reply, "/reviews")),
-        watchOffers: watchOffersListFrom(json.get($reply, "/watch~1providers"))
+        externalIds: externalIdsFrom(appended($reply, "external_ids")),
+        recommendations: moviePageFrom(appended($reply, "recommendations")),
+        similar: moviePageFrom(appended($reply, "similar")),
+        reviews: reviewPageFrom(appended($reply, "reviews")),
+        watchOffers: watchOffersListFrom(appended($reply, "watch/providers"))
     };
 }
 
@@ -303,7 +303,8 @@ export func movieKeywords(c as Client, movieId as int) as list of Keyword {
  *                 transport failure
  */
 export func movieRecommendations(c as Client, movieId as int, page as int) as MoviePage {
-    return moviePageFrom(apiGet($c, moviePath($movieId, "/recommendations"), pageParams($c, $page)));
+    def path as string init moviePath($movieId, "/recommendations");
+    return moviePageFrom(apiGet($c, $path, pageParams($c, $page)));
 }
 
 /**

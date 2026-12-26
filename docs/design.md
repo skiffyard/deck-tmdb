@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -47,15 +44,21 @@ Not in scope:
   catalogue lacks, such as a network on a film, throws instead of being
   silently ignored by TMDB. Only the `SORT_*` constants are translated; another
   sort string is sent verbatim.
-- **Body verbs bypass `rest`.** v4 removals put a JSON body on `DELETE`, which
-  `rest.delete` cannot send, so body verbs use `http.send` directly.
+- **Requests go through `http.sendBytes`, not the `rest` verbs.** v4 removals
+  put a JSON body on `DELETE`, which `rest.delete` cannot send, and a refusal
+  whose body is not UTF-8 keeps its status.
+- **Writes are not repeated after a 5xx.** The write may have taken effect,
+  and a second `createList` makes a second list. A 429 is retried for every
+  method, since TMDB did not process it. `http`'s own retries make no such
+  difference, so `exchangeWrite` repeats writes itself.
 - **Pages capped at the API's own limit.** TMDB serves at most `MAX_PAGE`
   (500) pages and answers page 501 with a 400; the deck refuses it locally
   and stops paging at 500 whatever `total_pages` says. The `*All` helpers take
   a page budget.
 - **Bundles through `append_to_response`.** `movieBundle`, `showBundle` and
   `personBundle` fetch a record with its sub-resources in one request; their
-  paged members are page 1. Series append `aggregate_credits`, because
+  paged members are page 1. A reply without one of the parts is an error.
+  Series append `aggregate_credits`, because
   `credits` holds only the regular cast.
 - **Lenient JSON reading, strict arguments.** TMDB writes absent values as
   `null` and mixes number and string ids, so readers default to "", 0 or
@@ -92,8 +95,8 @@ Not in scope:
   same way, and an all-digit id is refused (v4 wants the hex account object
   id).
 - Transport policy per request: idle timeout `DEFAULT_TIMEOUT_MS` (15 s),
-  `DEFAULT_RETRIES` (2) retries of 429 and 5xx with `DEFAULT_BACKOFF_MS`
-  (500 ms) backoff, at most 3 redirects, replies capped at
+  `DEFAULT_RETRIES` (2) retries of 429, and of 5xx to a GET, with
+  `DEFAULT_BACKOFF_MS` (500 ms) backoff, at most 3 redirects, replies capped at
   `MAX_RESPONSE_BYTES` (16 MiB).
 - Verbose mode prints each request line with `api_key`, `access_token`,
   `request_token` and `session_id` redacted; the bearer token travels in a
@@ -101,12 +104,12 @@ Not in scope:
 
 ## Testing and validation
 
-- Network-free overlays (244 tests) cover builders, argument checks, headers,
+- Overlays without network access (252 tests) cover builders, argument checks, headers,
   query strings, the verbose transcript, error interpretation, the discover
   translation table, URL building and every JSON fold, fed with reply bodies
   taken from TMDB's documentation and kept inline in the overlays.
 - The verbs themselves are thin and are not exercised against a server, fake
-  or live.
+  or live; the GET and write helpers under them are, on loopback.
 - Every example needs a live credential, so CI only parses and lints them.
   `examples/lists.j` writes to the account (creates, edits and deletes a
   list); `examples/auth.j` runs the approval flow interactively.
@@ -114,8 +117,7 @@ Not in scope:
 ## Known limitations and open questions
 
 - No loopback fake covers the request path end to end; transport behaviour
-  is tested through its helpers (one test points the GET path at a closed
-  loopback port).
+  is tested through its helpers.
 - Genre ids differ between films and series, and image size lists differ per
   image kind; the deck checks sizes but leaves genre ids to the caller.
 

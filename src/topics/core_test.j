@@ -786,3 +786,167 @@ func testAnUnreachableServerIsANetError() {
         testing.assertFalse($e.replied);
     }
 }
+
+/**
+ * Send one GET to a loopback server that answers a canned reply.
+ *
+ * @param status {int} the status it answers
+ * @param body {bytes} the body it answers
+ * @return {rest.Response} the reply `runGet` read
+ */
+func getFrom(status as int, body as bytes) {
+    def srv as httpd.Server init httpd.listen("127.0.0.1:0");
+    def t as task of null init spawn {
+        httpd.respond(httpd.accept($srv), $status, $body);
+        return null;
+    };
+    def r as rest.Client init rest.client("http://" + httpd.address($srv));
+    def reply as rest.Response;
+    try {
+        $reply = runGet($r, "/3/movie/550", {"page": "1"}, "http://x/3/movie/550");
+    } catch (e) {
+        task.wait($t);
+        httpd.shutdown($srv);
+        throw $e;
+    }
+    task.wait($t);
+    httpd.shutdown($srv);
+    return $reply;
+}
+
+# A refusal keeps its status whatever the encoding of its body.
+func testRefusalsThatAreNotUtf8KeepTheirStatus() {
+    def latin as bytes init encoding.encode("iso-8859-1", "für heute zu viel");
+    def reply as rest.Response init getFrom(429, $latin);
+    testing.assertEqual($reply.status, 429);
+    testing.assertEqual($reply.body, "");
+    testing.assertEqual(failureText($reply), "HTTP 429: the credential is being rate limited");
+    try {
+        getFrom(200, $latin);
+        throw Error{kind: "missed", message: "a reply that is not UTF-8 passed"};
+    } catch (e) {
+        testing.assertEqual($e.kind, "tmdb");
+        testing.assertContains($e.message, "the reply is not UTF-8");
+    }
+    testing.assertEqual(getFrom(200, encoding.encode("utf-8", "[1]")).body, "[1]");
+}
+
+# Numbers outside int64 follow the readers' rule: the digits as text, the
+# nearest float, 0 as an int.
+func testIntegersOutsideInt64() {
+    def v as json.Value init json.decode('{"n": 18446744073709551615}');
+    testing.assertEqual(nodeString($v, "/n"), "18446744073709551615");
+    testing.assertEqual(nodeInt($v, "/n"), 0);
+    testing.assertEqual(nodeFloat($v, "/n"), 18446744073709551615.0);
+    testing.assertTrue(nodeBool($v, "/n"));
+}
+
+/**
+ * A loopback server that answers one status after the other, the last one
+ * from then on, until `stopAnswering`.
+ *
+ * @field srv {httpd.Server} the server
+ * @field t {task of int} the task serving it; its result is the number of requests
+ */
+def struct Answering {
+    srv as httpd.Server,
+    t as task of int
+};
+
+/**
+ * Start a server that answers statuses.
+ *
+ * @param statuses {list of int} the statuses, in order
+ * @param retryAfter {string} the `Retry-After` header of each answer, "" for none
+ * @return {Answering} the server
+ */
+func answering(statuses as list of int, retryAfter as string) {
+    def srv as httpd.Server init httpd.listen("127.0.0.1:0");
+    def t as task of int init spawn {
+        def served as int init 0;
+        while (true) {
+            def req as httpd.Request;
+            try {
+                $req = httpd.accept($srv);
+            } catch (e) {
+                return $served;
+            }
+            if ($retryAfter != "") {
+                httpd.setHeader($req, "Retry-After", $retryAfter);
+            }
+            def at as int init math.min($served, len($statuses) - 1);
+            httpd.respond($req, $statuses[$at], '{}');
+            $served = $served + 1;
+        }
+        return $served;
+    };
+    return Answering{srv: $srv, t: $t};
+}
+
+/**
+ * Stop a server.
+ *
+ * @param a {Answering} the server
+ * @return {int} how many requests it answered
+ */
+func stopAnswering(a as Answering) {
+    httpd.shutdown($a.srv);
+    return task.wait($a.t);
+}
+
+/**
+ * A REST client of a server, with 2 retries 1 ms apart.
+ *
+ * @param a {Answering} the server
+ * @return {rest.Client} the client
+ */
+func retryingClient(a as Answering) {
+    def r as rest.Client init rest.client("http://" + httpd.address($a.srv));
+    $r.options = requestPolicy(withBackoff(client("eyJ"), 1));
+    return $r;
+}
+
+# A write that failed on a 5xx may have taken effect, so it is sent once.
+func testWritesAreNotRetriedOnServerErrors() {
+    for (def method in ["POST", "PUT", "DELETE"]) {
+        def a as Answering init answering([502, 200], "");
+        def reply as rest.Response init exchangeWrite(
+            retryingClient($a),
+            $method,
+            "/4/list",
+            {},
+            '{}');
+        testing.assertEqual($reply.status, 502);
+        testing.assertEqual(stopAnswering($a), 1);
+    }
+}
+
+func testGetIsRetriedOnServerErrors() {
+    def a as Answering init answering([502, 503, 200], "");
+    testing.assertEqual(runGet(retryingClient($a), "/3/x", {}, "http://x").status, 200);
+    testing.assertEqual(stopAnswering($a), 3);
+}
+
+# TMDB did not process a request it answered with 429.
+func testWritesAreRetriedWhenThrottled() {
+    def a as Answering init answering([429, 429, 200], "0");
+    testing.assertEqual(exchangeWrite(retryingClient($a), "POST", "/4/list", {}, '{}').status, 200);
+    testing.assertEqual(stopAnswering($a), 3);
+    # the budget runs out, and a 5xx after a 429 ends it
+    $a = answering([429], "");
+    testing.assertEqual(exchangeWrite(retryingClient($a), "POST", "/4/list", {}, '{}').status, 429);
+    testing.assertEqual(stopAnswering($a), 3);
+    $a = answering([429, 500, 200], "");
+    testing.assertEqual(exchangeWrite(retryingClient($a), "POST", "/4/list", {}, '{}').status, 500);
+    testing.assertEqual(stopAnswering($a), 2);
+}
+
+func testWriteDelay() {
+    testing.assertEqual(writeDelayMs({}, 0, 500), 500);
+    testing.assertEqual(writeDelayMs({}, 2, 500), 2000);
+    testing.assertEqual(writeDelayMs({}, 60, 500), 30000);
+    testing.assertEqual(writeDelayMs({"retry-after": "3"}, 0, 500), 3000);
+    testing.assertEqual(writeDelayMs({"retry-after": "0"}, 0, 500), 500);
+    testing.assertEqual(writeDelayMs({"retry-after": "99999999999999999999"}, 0, 500), 30000);
+    testing.assertEqual(writeDelayMs({"retry-after": "soon"}, 0, 500), 500);
+}

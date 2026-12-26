@@ -1666,3 +1666,20 @@ func statusFrom(v as json.Value) {
         id: nodeInt($v, "/id")
     };
 }
+
+/**
+ * One part of a bundle reply (`append_to_response`).
+ *
+ * @param reply {json.Value} the decoded reply
+ * @param name {string} the appended name, e.g. "watch/providers"
+ * @return {json.Value} the part
+ * @throws {Error} kind "tmdb" when the reply lacks it
+ * @internal
+ */
+func appended(reply as json.Value, name as string) {
+    def ptr as string init "/" + pointerToken($name);
+    if (not json.has($reply, $ptr)) {
+        raiseError("TMDB answered without its " + $name);
+    }
+    return json.get($reply, $ptr);
+}

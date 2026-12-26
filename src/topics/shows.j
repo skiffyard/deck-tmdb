@@ -410,16 +410,16 @@ export func showBundle(c as Client, seriesId as int) as ShowBundle {
     def reply as json.Value init apiGet($c, showPath($seriesId, ""), $params);
     return ShowBundle{
         show: showFrom($reply),
-        credits: aggregateCreditsFrom(json.get($reply, "/aggregate_credits")),
-        images: imagesFrom(json.get($reply, "/images")),
-        videos: videosFrom(json.get($reply, "/videos")),
+        credits: aggregateCreditsFrom(appended($reply, "aggregate_credits")),
+        images: imagesFrom(appended($reply, "images")),
+        videos: videosFrom(appended($reply, "videos")),
         keywords: keywordsFrom($reply, "/keywords/results"),
-        externalIds: externalIdsFrom(json.get($reply, "/external_ids")),
-        contentRatings: contentRatingsFrom(json.get($reply, "/content_ratings")),
-        recommendations: showPageFrom(json.get($reply, "/recommendations")),
-        similar: showPageFrom(json.get($reply, "/similar")),
-        reviews: reviewPageFrom(json.get($reply, "/reviews")),
-        watchOffers: watchOffersListFrom(json.get($reply, "/watch~1providers"))
+        externalIds: externalIdsFrom(appended($reply, "external_ids")),
+        contentRatings: contentRatingsFrom(appended($reply, "content_ratings")),
+        recommendations: showPageFrom(appended($reply, "recommendations")),
+        similar: showPageFrom(appended($reply, "similar")),
+        reviews: reviewPageFrom(appended($reply, "reviews")),
+        watchOffers: watchOffersListFrom(appended($reply, "watch/providers"))
     };
 }
 
@@ -691,7 +691,8 @@ export func seasonImages(c as Client, seriesId as int, seasonNumber as int) as I
  * @throws {Error} kind "tmdb" on a bad id or number, or a transport failure
  */
 export func seasonVideos(c as Client, seriesId as int, seasonNumber as int) as list of Video {
-    return videosFrom(apiGet($c, seasonPath($seriesId, $seasonNumber, "/videos"), localeParams($c)));
+    def path as string init seasonPath($seriesId, $seasonNumber, "/videos");
+    return videosFrom(apiGet($c, $path, localeParams($c)));
 }
 
 /**

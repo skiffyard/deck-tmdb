@@ -20,7 +20,7 @@ Building and configuring a client, and the escape hatches for endpoints without 
 | `API_BASE` | `"https://api.themoviedb.org"` | Host both API generations answer on. |
 | `APPROVAL_BASE` | `"https://www.themoviedb.org/auth/access"` | Page where a user approves a v4 request token. |
 | `DEFAULT_TIMEOUT_MS` | `15000` | Per-request idle timeout of a fresh client, in milliseconds. |
-| `DEFAULT_RETRIES` | `2` | Times a fresh client retries a 429 or 5xx before giving up. |
+| `DEFAULT_RETRIES` | `2` | Times a fresh client retries a 429, or a 5xx to a GET, before giving up. |
 | `DEFAULT_BACKOFF_MS` | `500` | Base delay of a fresh client before a retry, in milliseconds. |
 | `MAX_RESPONSE_BYTES` | `16777216` | Largest response body the client reads, in bytes (16 MiB). |
 | `DEFAULT_LANGUAGE` | `"en-US"` | The `language` a fresh client sends. |
@@ -36,7 +36,7 @@ Building and configuring a client, and the escape hatches for endpoints without 
 | `withUserToken(c as Client, userToken as string)` | `Client` | A copy of the client acting for a signed-in user. |
 | `withAdult(c as Client, enabled as bool)` | `Client` | A copy of the client that includes or excludes adult titles. |
 | `withTimeout(c as Client, timeoutMs as int)` | `Client` | A copy of the client with another per-request idle timeout. |
-| `withRetries(c as Client, retries as int)` | `Client` | A copy of the client with another retry budget for a 429 or 5xx. |
+| `withRetries(c as Client, retries as int)` | `Client` | A copy of the client with another retry budget for a 429, or a 5xx to a GET. |
 | `withBackoff(c as Client, backoffMs as int)` | `Client` | A copy of the client with another base delay between retries. |
 | `setVerbose(c as Client, enabled as bool)` | `Client` | A copy of the client that prints every request it makes. |
 | `isVerbose(c as Client)` | `bool` | Whether the client prints its requests. |
@@ -87,7 +87,7 @@ A configured TMDB caller.
 | `region as string` | two-letter release region, e.g. "US"; "" to omit |
 | `includeAdult as bool` | whether search and discovery return adult titles |
 | `timeoutMs as int` | per-request idle timeout in milliseconds |
-| `retries as int` | retry budget for a 429 / 5xx |
+| `retries as int` | retry budget for a 429, and for a 5xx to a GET |
 | `backoffMs as int` | base delay between retries, in milliseconds |
 | `verbose as bool` | print each request, credentials redacted |
 
