@@ -33,4 +33,5 @@
 - [Recipes](recipes.md)
 - [More recipes](recipes-more.md)
 - [Cheatsheet](cheatsheet.md)
+- [Examples](examples.md)
 - [Design](design.md)
