@@ -10,8 +10,9 @@ API generations: the v3 catalogue (search, discovery, films, series, people,
 images, watch providers) and v4 user authentication, accounts and custom
 lists. Replies are folded into structs, arguments are checked before the
 request, and a failure is a `TmdbError` (kind `"tmdb"`, with the HTTP
-`status` and TMDB™'s `statusCode`), except a reply over the size cap (kind
-`"limit"`) and a network failure (`net.NetError`, kind `"net"`).
+`status` and TMDB™'s `statusCode`), except a network failure (`net.NetError`,
+kind `"net"`) and an exchange that ended with kind `"timeout"`, `"closed"`,
+`"limit"` or `"cancelled"`.
 
 This deck is part of [Skiffyard](https://github.com/skiffyard), small community decks for [Jennifer](https://jennifer-lang.dev/).
 

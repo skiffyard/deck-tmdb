@@ -65,31 +65,42 @@ func keywordMoviesAtPageZero() {
     keywordMovies(client("t"), 818, 0);
 }
 
-func testEnsureToken() {
-    testing.assertEqual(ensureToken("  tt0076759  ", "external id"), "tt0076759");
+func testPathSegment() {
+    testing.assertEqual(pathSegment("  tt0076759  ", "external id"), "tt0076759");
     testing.assertEqual(
-        ensureToken("52fe4250c3a36847f80149f3", "credit id"),
+        pathSegment("52fe4250c3a36847f80149f3", "credit id"),
         "52fe4250c3a36847f80149f3");
-    testing.assertThrows("blankToken", "tmdb");
-    testing.assertThrows("tokenWithASlash", "tmdb");
-    testing.assertThrows("tokenWithTraversal", "tmdb");
-    testing.assertThrows("tokenWithAQuery", "tmdb");
+    # no character of an id can change the path
+    testing.assertEqual(pathSegment("x%2F../a?b#c", "review id"), "x%252F..%2Fa%3Fb%23c");
+    testing.assertEqual(pathSegment("Cafe Müller", "external id"), "Cafe%20M%C3%BCller");
+    testing.assertThrows("blankSegment", "tmdb");
+    testing.assertThrows("dotSegment", "tmdb");
+    testing.assertThrows("dotDotSegment", "tmdb");
 }
 
-func blankToken() {
-    ensureToken("  ", "review id");
+func blankSegment() {
+    pathSegment("  ", "review id");
 }
 
-func tokenWithASlash() {
-    review(client("t"), "abc/def");
+func dotSegment() {
+    review(client("t"), ".");
 }
 
-func tokenWithTraversal() {
-    credit(client("t"), "../../4/account");
+func dotDotSegment() {
+    credit(client("t"), " .. ");
 }
 
-func tokenWithAQuery() {
-    review(client("t"), "abc?x=1");
+func testStringIdsTravelEncoded() {
+    assertRequested(oddReview, "GET " + API_BASE + "/3/review/..%2F..%2F4%2Faccount");
+    assertRequested(oddFind, "GET " + API_BASE + "/3/find/tom%20hanks");
+}
+
+func oddReview(c as Client) {
+    review($c, "../../4/account");
+}
+
+func oddFind(c as Client) {
+    find($c, "tom hanks", SOURCE_FACEBOOK);
 }
 
 func testCollectionFold() {

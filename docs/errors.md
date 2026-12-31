@@ -1,7 +1,7 @@
 # Errors
 
-Every failure the deck raises is a `tmdb.TmdbError`, so one `catch` covers a
-bad argument, a timeout and a refusal from the server:
+A bad argument, a missing credential, a refusal from the server and a reply of
+the wrong shape are a `tmdb.TmdbError`:
 
 ```jennifer
 export def struct TmdbError {
@@ -14,9 +14,8 @@ export def struct TmdbError {
 
 `status` is the HTTP status of a refusal and `statusCode` TMDB™'s own
 `status_code` from its body (7 an invalid key, 34 not found); both are 0 for
-a bad argument or a timeout. Two failures keep their own kind: a reply body
-past the transport's size cap stays `Error{kind: "limit"}`, and a server that
-cannot be reached is a `net.NetError` (kind `"net"`, see Transport below).
+any other failure. The transport's failures keep their own kinds, see
+Transport below.
 
 ```jennifer
 try {
@@ -39,6 +38,7 @@ try {
 the movie id must be positive, got 0
 TMDB serves at most 500 pages of any result set, got 501 - narrow the query instead
 a date must look like YYYY-MM-DD, got "1990"
+there is no day "2023-02-31" in the calendar
 "w9999" is not a poster size - the configuration offers w92, w154, ..., original
 withNetworks filters series, and this filter is being run against the film
 catalogue - build a separate filter for discoverMovies
@@ -65,7 +65,8 @@ GET https://api.themoviedb.org/3/movie/550 failed: HTTP 401: Invalid API key:
 You must be granted a valid key.
 ```
 
-When the body has no `status_message` (an HTML gateway page, an empty body)
+The message is one line: control characters become spaces and the text is cut
+to 300 characters. When the body has no `status_message` (an HTML gateway page, an empty body)
 the message gives a hint for the status instead:
 
 | status | hint |
@@ -79,17 +80,29 @@ the message gives a hint for the status instead:
 | any other | unexpected status |
 
 A 2xx reply that is not JSON throws with the method and URL and
-`did not answer JSON`.
+`did not answer JSON`. One that is JSON of another shape (no list `results`
+or int `page` in a page, no `id` in a record, no `success` in the answer to a
+write) throws `unexpected reply shape: no ...`. The `*All` verbs also refuse a
+page other than the one they asked for.
 
 **Transport.** A connection that cannot be made or breaks before an answer
 (refused, reset, unreachable, DNS, TLS, closed) is the `http` module's
 `net.NetError`, kind `"net"`, passed on unchanged: `reason` says which, and
-`sent` false means TMDB never got the request, so it is safe to repeat. A
-timeout is wrapped with the method and URL:
+`sent` false means TMDB never got the request, so it is safe to repeat. The
+rest are an `Error` with the method and URL in the message:
+
+| kind | when |
+| --- | --- |
+| `"timeout"` | no byte within `timeoutMs`, or no complete reply within `requestTimeoutMs` |
+| `"closed"` | the reply was cut short |
+| `"limit"` | the reply passed `MAX_RESPONSE_BYTES`, or nests too deep to decode |
+| `"cancelled"` | the calling task was cancelled |
 
 ```
-GET https://api.themoviedb.org/3/movie/550 failed: read timed out
+GET https://api.themoviedb.org/3/movie/550 failed: no complete reply within 60000 ms
 ```
+
+A write that timed out may have taken effect.
 
 ## Not errors
 
@@ -104,15 +117,16 @@ GET https://api.themoviedb.org/3/movie/550 failed: read timed out
 
 ## Retries
 
-| Reply | GET | write (`POST`, `PUT`, `DELETE`) |
+| Reply | GET | write (`POST`, `PUT`, `DELETE`, and `clearList`) |
 |---|---|---|
 | `429` | retried | retried: TMDB did not process it |
 | `5xx` | retried | not retried: it may have taken effect |
-| other statuses, network failures | not retried | not retried |
+| other statuses, network failures, timeouts | not retried | not retried |
 
 After a 5xx to a write, read the list or account back before sending it again:
 a second `createList` makes a second list. Retries back off exponentially and
-honour a numeric `Retry-After`, up to 30 s a wait. The budget is per client:
+honour a numeric `Retry-After`, up to 30 s a wait. `requestTimeoutMs` bounds
+each attempt, not the waits. The budget is per client:
 
 ```jennifer
 $c = tmdb.withBackoff(tmdb.withRetries($c, 5), 2000);

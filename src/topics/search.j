@@ -204,10 +204,11 @@ export func searchMoviesAll(c as Client, query as string, maxPages as int) as li
     def page as int init 1;
     while (true) {
         def batch as MoviePage init searchMovies($c, $query, $page);
+        ensureSamePage($page, $batch.page);
         for (def row in $batch.results) {
             $out[] = $row;
         }
-        if ($page >= $maxPages or not morePages($batch.page, $batch.totalPages)) {
+        if ($page >= $maxPages or not morePages($page, $batch.totalPages)) {
             return $out;
         }
         $page = $page + 1;
@@ -233,10 +234,11 @@ export func searchShowsAll(c as Client, query as string, maxPages as int) as lis
     def page as int init 1;
     while (true) {
         def batch as ShowPage init searchShows($c, $query, $page);
+        ensureSamePage($page, $batch.page);
         for (def row in $batch.results) {
             $out[] = $row;
         }
-        if ($page >= $maxPages or not morePages($batch.page, $batch.totalPages)) {
+        if ($page >= $maxPages or not morePages($page, $batch.totalPages)) {
             return $out;
         }
         $page = $page + 1;
@@ -274,6 +276,22 @@ func ensureYear(year as int) {
         raiseError("the year must be between 1800 and 2200, got " + convert.toString($year));
     }
     return $year;
+}
+
+/**
+ * Refuse a page other than the one asked for: a walk would repeat or lose
+ * rows, and could miss the last page.
+ *
+ * @param asked {int} the page the request named
+ * @param got {int} the `page` of the reply
+ * @throws {TmdbError} kind "tmdb" when they differ
+ * @internal
+ */
+func ensureSamePage(asked as int, got as int) {
+    if ($got != $asked) {
+        raiseError("TMDB answered page " + convert.toString($got) + ", not page " +
+            convert.toString($asked) + " as asked");
+    }
 }
 
 /**

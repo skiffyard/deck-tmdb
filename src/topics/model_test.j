@@ -440,8 +440,6 @@ func testAlternativeTitleFoldReadsBothEnvelopes() {
     def two as list of AlternativeTitle init alternativeTitlesFrom($series);
     testing.assertEqual($two[0].title, "GoT");
     testing.assertEqual($two[0].kind, "abbreviation");
-
-    testing.assertEqual(len(alternativeTitlesFrom(json.decode('{"id": 1}'))), 0);
 }
 
 func testStatusFold() {
@@ -496,5 +494,151 @@ func testBundleWithoutAnAppendedPart() {
     } catch (e) {
         testing.assertEqual($e.kind, "tmdb");
         testing.assertContains($e.message, "without its watch/providers");
+    }
+}
+
+/**
+ * Fold a body and hand back the message of the `tmdb` error, "" for none.
+ *
+ * @param fold {func} the fold
+ * @param body {string} the JSON body
+ * @return {string} the message
+ */
+func shapeRefusal(fold as func, body as string) {
+    try {
+        $fold(json.decode($body));
+    } catch (e) {
+        testing.assertEqual($e.kind, "tmdb");
+        return $e.message;
+    }
+    return "";
+}
+
+func testAPageReplyOfAnotherShapeIsAnError() {
+    for (def body in [
+        '[1, 2, 3]',
+        '"text"',
+        '{"success": false, "status_code": 34, "status_message": "gone"}',
+        '{"page": 1, "results": {"a": 1}, "total_pages": 9}',
+        '{"page": "x", "results": [], "total_pages": 9}',
+        '{"results": [], "total_pages": 9}'
+    ]) {
+        for (def fold in [
+            moviePageFrom,
+            showPageFrom,
+            personPageFrom,
+            reviewPageFrom,
+            collectionPageFrom,
+            companyPageFrom,
+            keywordPageFrom,
+            changePageFrom,
+            listPageFrom,
+            listDetailsFrom
+        ]) {
+            testing.assertContains(shapeRefusal($fold, $body), "unexpected reply shape");
+        }
+    }
+    testing.assertEqual(len(moviePageFrom(json.decode('{"page": 1, "results": []}')).results), 0);
+}
+
+func testARecordReplyWithoutItsIdIsAnError() {
+    for (def body in ['[]', '{}', '{"id": null, "name": "x"}', '{"success": false}']) {
+        for (def fold in [
+            movieFrom,
+            showFrom,
+            seasonFrom,
+            personFrom,
+            collectionFrom,
+            companyDetailsFrom,
+            networkDetailsFrom,
+            creditDetailFrom
+        ]) {
+            testing.assertContains(shapeRefusal($fold, $body), "unexpected reply shape");
+        }
+    }
+}
+
+func testAListReplyWithoutItsListIsAnError() {
+    for (def body in ['[]', '{}', '{"success": false}', '{"results": 1, "cast": {}}']) {
+        for (def fold in [
+            videosFrom,
+            translationsFrom,
+            alternativeTitlesFrom,
+            creditsFrom,
+            aggregateCreditsFrom,
+            imagesFrom,
+            externalIdsFrom,
+            releaseGroupsFrom,
+            watchOffersListFrom,
+            episodeGroupsFrom,
+            contentRatingsFrom,
+            certificationsFrom,
+            findResultsFrom
+        ]) {
+            testing.assertContains(shapeRefusal($fold, $body), "unexpected reply shape");
+        }
+    }
+    testing.assertContains(shapeRefusal(departmentsFrom, '{}'), "unexpected reply shape");
+    testing.assertContains(shapeRefusal(timezoneGroupsFrom, '{}'), "unexpected reply shape");
+}
+
+func testAWriteReplyWithoutItsFlagIsAnError() {
+    for (def fold in [
+        statusFrom,
+        itemStatusFrom,
+        itemsResponseFrom,
+        requestTokenFrom,
+        accessTokenFrom
+    ]) {
+        testing.assertContains(shapeRefusal($fold, '{"id": 1}'), "unexpected reply shape");
+    }
+    # success without what was asked for
+    for (def fold in [itemsResponseFrom, requestTokenFrom, accessTokenFrom]) {
+        testing.assertContains(shapeRefusal($fold, '{"success": true}'), "unexpected reply shape");
+    }
+    testing.assertFalse(accessTokenFrom(json.decode('{"success": false}')).success);
+}
+
+/**
+ * A bundle reply with every part empty, one left out.
+ *
+ * @param names {list of string} the appended names
+ * @param without {string} the name to leave out, "" for none
+ * @param keywords {string} the member the keywords stand under
+ * @return {json.Value} the reply
+ */
+func emptyBundle(names as list of string, without as string, keywords as string) {
+    def out as json.Value init json.set(json.map(), "/id", 1);
+    for (def name in $names) {
+        if ($name == $without) {
+            continue;
+        }
+        def part as string init '{"page": 1, "results": [], "cast": [], "crew": [], ' +
+            '"posters": [], "imdb_id": null}';
+        match ($name) {
+            when "keywords" { $part = '{"' + $keywords + '": []}'; }
+            when "watch/providers" { $part = '{"results": {}}'; }
+            else {
+            }
+        }
+        $out = json.set($out, "/" + pointerToken($name), json.decode($part));
+    }
+    return $out;
+}
+
+func testABundleWithoutAPartIsAnError() {
+    testing.assertEqual(movieBundleFrom(emptyBundle(MOVIE_APPENDICES, "", "keywords")).movie.id, 1);
+    for (def name in MOVIE_APPENDICES) {
+        def cut as json.Value init emptyBundle(MOVIE_APPENDICES, $name, "keywords");
+        testing.assertContains(
+            shapeRefusal(movieBundleFrom, json.encode($cut)),
+            "without its " + $name);
+    }
+    testing.assertEqual(showBundleFrom(emptyBundle(SHOW_APPENDICES, "", "results")).show.id, 1);
+    for (def name in SHOW_APPENDICES) {
+        def cut as json.Value init emptyBundle(SHOW_APPENDICES, $name, "results");
+        testing.assertContains(
+            shapeRefusal(showBundleFrom, json.encode($cut)),
+            "without its " + $name);
     }
 }

@@ -407,20 +407,7 @@ export func show(c as Client, seriesId as int) as Show {
 export func showBundle(c as Client, seriesId as int) as ShowBundle {
     def params as map of string to string init localeParams($c);
     $params["append_to_response"] = strings.join(SHOW_APPENDICES, ",");
-    def reply as json.Value init apiGet($c, showPath($seriesId, ""), $params);
-    return ShowBundle{
-        show: showFrom($reply),
-        credits: aggregateCreditsFrom(appended($reply, "aggregate_credits")),
-        images: imagesFrom(appended($reply, "images")),
-        videos: videosFrom(appended($reply, "videos")),
-        keywords: keywordsFrom($reply, "/keywords/results"),
-        externalIds: externalIdsFrom(appended($reply, "external_ids")),
-        contentRatings: contentRatingsFrom(appended($reply, "content_ratings")),
-        recommendations: showPageFrom(appended($reply, "recommendations")),
-        similar: showPageFrom(appended($reply, "similar")),
-        reviews: reviewPageFrom(appended($reply, "reviews")),
-        watchOffers: watchOffersListFrom(appended($reply, "watch/providers"))
-    };
+    return showBundleFrom(apiGet($c, showPath($seriesId, ""), $params));
 }
 
 /**
@@ -752,6 +739,8 @@ export func episodeCredits(
         $c,
         episodePath($seriesId, $seasonNumber, $episodeNumber, "/credits"),
         localeParams($c));
+    ensureList($reply, "/cast");
+    ensureList($reply, "/crew");
     def merged as list of CastMember init castFrom($reply, "/cast");
     for (def guest in castFrom($reply, "/guest_stars")) {
         $merged[] = $guest;
@@ -1004,9 +993,11 @@ func episodePath(seriesId as int, seasonNumber as int, episodeNumber as int, suf
  *
  * @param v {json.Value} the reply, or the root of a bundle
  * @return {Show} the folded series
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func showFrom(v as json.Value) {
+    ensureRecord($v);
     return Show{
         id: nodeInt($v, "/id"),
         name: nodeString($v, "/name"),
@@ -1097,9 +1088,11 @@ func seasonSummariesFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {Season} the folded season
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func seasonFrom(v as json.Value) {
+    ensureRecord($v);
     def episodes as list of Episode init [];
     for (def i in 0..nodeLength($v, "/episodes")) {
         $episodes[] = episodeFrom($v, itemPointer("/episodes", $i));
@@ -1148,9 +1141,12 @@ func episodeFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {AggregateCredits} the folded credits
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func aggregateCreditsFrom(v as json.Value) {
+    ensureList($v, "/cast");
+    ensureList($v, "/crew");
     def cast as list of AggregateCastMember init [];
     for (def i in 0..nodeLength($v, "/cast")) {
         def ptr as string init itemPointer("/cast", $i);
@@ -1235,9 +1231,11 @@ func creditJobsFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {list of EpisodeGroup} the folded orderings
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func episodeGroupsFrom(v as json.Value) {
+    ensureList($v, "/results");
     def out as list of EpisodeGroup init [];
     for (def i in 0..nodeLength($v, "/results")) {
         def ptr as string init itemPointer("/results", $i);
@@ -1259,9 +1257,11 @@ func episodeGroupsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {list of ContentRating} the folded ratings
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func contentRatingsFrom(v as json.Value) {
+    ensureList($v, "/results");
     def out as list of ContentRating init [];
     for (def i in 0..nodeLength($v, "/results")) {
         def ptr as string init itemPointer("/results", $i);
@@ -1272,4 +1272,28 @@ func contentRatingsFrom(v as json.Value) {
         };
     }
     return $out;
+}
+
+/**
+ * Fold a bundle reply.
+ *
+ * @param reply {json.Value} the record with its appended parts
+ * @return {ShowBundle} the folded bundle
+ * @throws {TmdbError} kind "tmdb" when a part is missing or has another shape
+ * @internal
+ */
+func showBundleFrom(reply as json.Value) {
+    return ShowBundle{
+        show: showFrom($reply),
+        credits: aggregateCreditsFrom(appended($reply, "aggregate_credits")),
+        images: imagesFrom(appended($reply, "images")),
+        videos: videosFrom(appended($reply, "videos")),
+        keywords: keywordsFrom(appended($reply, "keywords"), "/results"),
+        externalIds: externalIdsFrom(appended($reply, "external_ids")),
+        contentRatings: contentRatingsFrom(appended($reply, "content_ratings")),
+        recommendations: showPageFrom(appended($reply, "recommendations")),
+        similar: showPageFrom(appended($reply, "similar")),
+        reviews: reviewPageFrom(appended($reply, "reviews")),
+        watchOffers: watchOffersListFrom(appended($reply, "watch/providers"))
+    };
 }

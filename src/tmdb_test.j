@@ -23,7 +23,11 @@ use httpd;
 use task;
 use testing;
 use maps;
+use math;
+use net;
+use regex;
 use strings;
+use time;
 
 include "topics/core_test.j";
 include "topics/model_test.j";

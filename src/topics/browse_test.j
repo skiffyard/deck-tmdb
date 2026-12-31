@@ -122,7 +122,7 @@ func testCertificationsFoldEnumeratesTheCountryKeys() {
     # a hyphenated key is a valid JSON Pointer token and must survive
     testing.assertEqual($groups[1].region, "CA-QC");
     testing.assertEqual($groups[1].certifications[0].meaning, "General.");
-    testing.assertEqual(len(certificationsFrom(json.decode('{}'))), 0);
+    testing.assertEqual(len(certificationsFrom(json.decode('{"certifications": {}}'))), 0);
 }
 
 func testCertificationsIn() {

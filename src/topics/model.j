@@ -1165,9 +1165,11 @@ func firstText(v as json.Value, ptr as string, fields as list of string) {
  *
  * @param v {json.Value} the reply
  * @return {MoviePage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func moviePageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of MovieSummary init [];
     for (def i in 0..nodeLength($v, "/results")) {
         $rows[] = movieSummaryFrom($v, itemPointer("/results", $i));
@@ -1185,9 +1187,11 @@ func moviePageFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {ShowPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func showPageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of ShowSummary init [];
     for (def i in 0..nodeLength($v, "/results")) {
         $rows[] = showSummaryFrom($v, itemPointer("/results", $i));
@@ -1205,9 +1209,11 @@ func showPageFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {PersonPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func personPageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of PersonSummary init [];
     for (def i in 0..nodeLength($v, "/results")) {
         $rows[] = personSummaryFrom($v, itemPointer("/results", $i));
@@ -1226,9 +1232,11 @@ func personPageFrom(v as json.Value) {
  * @param v {json.Value} the reply
  * @param fallback {MediaKind} the kind to assume when `media_type` is absent
  * @return {MediaPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func mediaPageFrom(v as json.Value, fallback as MediaKind) {
+    ensurePageReply($v);
     return MediaPage{
         page: nodeInt($v, "/page"),
         totalPages: nodeInt($v, "/total_pages"),
@@ -1278,9 +1286,11 @@ func imageListFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {Images} the folded images
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func imagesFrom(v as json.Value) {
+    ensureAnyOf($v, ["/backdrops", "/posters", "/logos", "/stills", "/profiles"]);
     return Images{
         id: nodeInt($v, "/id"),
         backdrops: imageListFrom($v, "/backdrops"),
@@ -1319,9 +1329,11 @@ func videoFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {list of Video} the folded videos
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func videosFrom(v as json.Value) {
+    ensureList($v, "/results");
     def out as list of Video init [];
     for (def i in 0..nodeLength($v, "/results")) {
         $out[] = videoFrom($v, itemPointer("/results", $i));
@@ -1415,9 +1427,12 @@ func crewFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {Credits} the folded credits
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func creditsFrom(v as json.Value) {
+    ensureList($v, "/cast");
+    ensureList($v, "/crew");
     return Credits{
         id: nodeInt($v, "/id"),
         cast: castFrom($v, "/cast"),
@@ -1430,9 +1445,13 @@ func creditsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {ExternalIds} the folded ids
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func externalIdsFrom(v as json.Value) {
+    ensureAnyOf(
+        $v,
+        ["/imdb_id", "/tvdb_id", "/tvrage_id", "/wikidata_id", "/freebase_id", "/freebase_mid"]);
     return ExternalIds{
         imdbId: nodeString($v, "/imdb_id"),
         tvdbId: nodeInt($v, "/tvdb_id"),
@@ -1466,9 +1485,11 @@ func keywordFrom(v as json.Value, ptr as string) {
  * @param v {json.Value} the document
  * @param ptr {string} a JSON Pointer to the list
  * @return {list of Keyword} the folded keywords
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func keywordsFrom(v as json.Value, ptr as string) {
+    ensureList($v, $ptr);
     def out as list of Keyword init [];
     for (def i in 0..nodeLength($v, $ptr)) {
         $out[] = keywordFrom($v, itemPointer($ptr, $i));
@@ -1508,9 +1529,11 @@ func reviewFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {ReviewPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func reviewPageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of Review init [];
     for (def i in 0..nodeLength($v, "/results")) {
         $rows[] = reviewFrom($v, itemPointer("/results", $i));
@@ -1604,9 +1627,11 @@ func translationFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {list of Translation} the folded translations
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func translationsFrom(v as json.Value) {
+    ensureList($v, "/translations");
     def out as list of Translation init [];
     for (def i in 0..nodeLength($v, "/translations")) {
         $out[] = translationFrom($v, itemPointer("/translations", $i));
@@ -1637,13 +1662,15 @@ func alternativeTitleFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {list of AlternativeTitle} the folded titles
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func alternativeTitlesFrom(v as json.Value) {
     def ptr as string init "/titles";
-    if (nodeLength($v, $ptr) == 0) {
+    if (not json.has($v, $ptr)) {
         $ptr = "/results";
     }
+    ensureList($v, $ptr);
     def out as list of AlternativeTitle init [];
     for (def i in 0..nodeLength($v, $ptr)) {
         $out[] = alternativeTitleFrom($v, itemPointer($ptr, $i));
@@ -1656,9 +1683,11 @@ func alternativeTitlesFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {StatusResponse} the folded status
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func statusFrom(v as json.Value) {
+    ensureStatus($v);
     return StatusResponse{
         success: nodeBool($v, "/success"),
         statusCode: nodeInt($v, "/status_code"),

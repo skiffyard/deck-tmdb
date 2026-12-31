@@ -119,6 +119,7 @@ func testEnsureImagePathRefusesAnythingButAPath() {
     testing.assertThrows("imagePathWithTraversal", "tmdb");
     testing.assertThrows("imagePathWithAQuery", "tmdb");
     testing.assertThrows("imagePathWithASpace", "tmdb");
+    testing.assertThrows("imagePathWithEncodedSlashes", "tmdb");
 }
 
 func imagePathThatIsAUrl() {
@@ -133,17 +134,17 @@ func imagePathWithAQuery() {
     posterUrl(defaultConfiguration(), "/a.jpg?x=1", "w500");
 }
 
+func imagePathWithEncodedSlashes() {
+    posterUrl(defaultConfiguration(), '/a\b%2e%2e%2fx@y.jpg', "w500");
+}
+
 func imagePathWithASpace() {
     posterUrl(defaultConfiguration(), "/a b.jpg", "w500");
 }
 
-func testImageHostPrefersHttpsAndAlwaysEndsInASlash() {
+func testImageHostIsHttpsAndAlwaysEndsInASlash() {
     def cfg as Configuration init defaultConfiguration();
     testing.assertEqual(imageHost($cfg), DEFAULT_IMAGE_BASE);
-
-    def insecure as Configuration init $cfg;
-    $insecure.secureBaseUrl = "";
-    testing.assertEqual(imageHost($insecure), "http://image.tmdb.org/t/p/");
 
     def bare as Configuration init $cfg;
     $bare.secureBaseUrl = "";
@@ -153,6 +154,50 @@ func testImageHostPrefersHttpsAndAlwaysEndsInASlash() {
     def unslashed as Configuration init $cfg;
     $unslashed.secureBaseUrl = "https://cdn.example/t/p";
     testing.assertEqual(imageHost($unslashed), "https://cdn.example/t/p/");
+}
+
+func testAnImageHostThatIsNotHttpsIsRefused() {
+    for (def base in [
+        "",
+        "http://image.tmdb.org/t/p/",
+        "javascript:alert(1)//",
+        "https:///t/p/",
+        "https://user@cdn.example/",
+        "https://cdn.example/?x=",
+        "https://cdn.example/#"
+    ]) {
+        def cfg as Configuration init defaultConfiguration();
+        $cfg.secureBaseUrl = $base;
+        try {
+            posterUrl($cfg, "/a.jpg", "w500");
+            throw Error{kind: "missed", message: $base + " passed"};
+        } catch (e) {
+            testing.assertEqual($e.kind, "tmdb");
+        }
+    }
+    testing.assertThrows("configurationWithoutASecureBase", "tmdb");
+}
+
+func configurationWithoutASecureBase() {
+    configurationFrom(json.decode('{"images": {"base_url": "http://image.tmdb.org/t/p/"}}'));
+}
+
+func testAVideoKeyThatIsNoIdIsRefused() {
+    testing.assertThrows("youtubeKeyWithAQuery", "tmdb");
+    testing.assertThrows("youtubeThumbnailWithTraversal", "tmdb");
+    testing.assertThrows("vimeoKeyWithAPath", "tmdb");
+}
+
+func youtubeKeyWithAQuery() {
+    videoUrl(sampleVideo("YouTube", "x&list=PLevil#t"));
+}
+
+func youtubeThumbnailWithTraversal() {
+    videoThumbnailUrl(sampleVideo("YouTube", "../../evil/x"));
+}
+
+func vimeoKeyWithAPath() {
+    videoUrl(sampleVideo("vimeo", "../login?next=//evil.example"));
 }
 
 func testAllSizesIsTheDeduplicatedUnion() {

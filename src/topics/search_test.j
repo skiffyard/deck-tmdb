@@ -130,3 +130,12 @@ func searchCollectionsAtPageZero() {
 func searchCollectionsPastTheCeiling() {
     searchCollections(client("t"), "star wars", MAX_PAGE + 1);
 }
+
+func testAWalkRefusesAnotherPage() {
+    ensureSamePage(2, 2);
+    testing.assertThrows("pageOutOfStep", "tmdb");
+}
+
+func pageOutOfStep() {
+    ensureSamePage(2, 1);
+}

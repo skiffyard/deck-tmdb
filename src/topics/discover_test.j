@@ -142,11 +142,33 @@ func dateWithShortYear() {
     ensureDate("99-10-15");
 }
 
-func testIsCalendarDate() {
-    testing.assertTrue(isCalendarDate(["1999", "10", "15"]));
-    testing.assertFalse(isCalendarDate(["1999", "10"]));
-    testing.assertFalse(isCalendarDate(["1999", "1", "15"]));
-    testing.assertFalse(isCalendarDate(["199a", "10", "15"]));
+func testADateMustBeADayOfTheCalendar() {
+    for (def day in [
+        "2024-99-99",
+        "0000-00-00",
+        "2023-02-31",
+        "2023-02-29",
+        "1900-02-29",
+        "2024-04-31"
+    ]) {
+        try {
+            ensureDate($day);
+            throw Error{kind: "missed", message: $day + " passed"};
+        } catch (e) {
+            testing.assertEqual($e.kind, "tmdb");
+            testing.assertContains($e.message, $day);
+        }
+    }
+    for (def day in ["2024-02-29", "2000-02-29", "2023-02-28", "2024-12-31"]) {
+        testing.assertEqual(ensureDate($day), $day);
+    }
+}
+
+func testIsDateShaped() {
+    testing.assertTrue(isDateShaped(["1999", "10", "15"]));
+    testing.assertFalse(isDateShaped(["1999", "10"]));
+    testing.assertFalse(isDateShaped(["1999", "1", "15"]));
+    testing.assertFalse(isDateShaped(["199a", "10", "15"]));
 }
 
 func testSortTranslation() {

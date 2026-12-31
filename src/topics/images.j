@@ -128,8 +128,9 @@ export func defaultConfiguration() as Configuration {
  * @param path {string} an image path from a struct, e.g. `posterPath`
  * @param size {string} a size from the configuration, or `SIZE_ORIGINAL`
  * @return {string} the HTTPS URL, or "" when `path` is empty
- * @throws {Error} kind "tmdb" when the size is in no list, or the path holds
- *                 `..`, `//`, `?`, `#`, `:` or a space
+ * @throws {Error} kind "tmdb" when the size is in no list, the path is not
+ *                 one file name of letters, digits, `.`, `_` and `-`, or
+ *                 `cfg.secureBaseUrl` is not an https URL
  */
 export func imageUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, allSizes($cfg), "image");
@@ -142,7 +143,8 @@ export func imageUrl(cfg as Configuration, path as string, size as string) as st
  * @param path {string} a `posterPath` from a struct
  * @param size {string} a size from `cfg.posterSizes`, e.g. "w500"
  * @return {string} the HTTPS URL, or "" when `path` is empty
- * @throws {Error} kind "tmdb" when the size is not a poster size or the path is unsafe
+ * @throws {Error} kind "tmdb" when the size is not a poster size, the path is unsafe or
+ *                 `cfg.secureBaseUrl` is not an https URL
  */
 export func posterUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.posterSizes, "poster");
@@ -155,7 +157,8 @@ export func posterUrl(cfg as Configuration, path as string, size as string) as s
  * @param path {string} a `backdropPath` from a struct
  * @param size {string} a size from `cfg.backdropSizes`, e.g. "w1280"
  * @return {string} the HTTPS URL, or "" when `path` is empty
- * @throws {Error} kind "tmdb" when the size is not a backdrop size or the path is unsafe
+ * @throws {Error} kind "tmdb" when the size is not a backdrop size, the path is unsafe or
+ *                 `cfg.secureBaseUrl` is not an https URL
  */
 export func backdropUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.backdropSizes, "backdrop");
@@ -168,7 +171,8 @@ export func backdropUrl(cfg as Configuration, path as string, size as string) as
  * @param path {string} a `profilePath` from a struct
  * @param size {string} a size from `cfg.profileSizes`, e.g. "w185"
  * @return {string} the HTTPS URL, or "" when `path` is empty
- * @throws {Error} kind "tmdb" when the size is not a profile size or the path is unsafe
+ * @throws {Error} kind "tmdb" when the size is not a profile size, the path is unsafe or
+ *                 `cfg.secureBaseUrl` is not an https URL
  */
 export func profileUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.profileSizes, "profile");
@@ -181,7 +185,8 @@ export func profileUrl(cfg as Configuration, path as string, size as string) as 
  * @param path {string} a `stillPath` from an episode
  * @param size {string} a size from `cfg.stillSizes`, e.g. "w300"
  * @return {string} the HTTPS URL, or "" when `path` is empty
- * @throws {Error} kind "tmdb" when the size is not a still size or the path is unsafe
+ * @throws {Error} kind "tmdb" when the size is not a still size, the path is unsafe or
+ *                 `cfg.secureBaseUrl` is not an https URL
  */
 export func stillUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.stillSizes, "still");
@@ -194,7 +199,8 @@ export func stillUrl(cfg as Configuration, path as string, size as string) as st
  * @param path {string} a `logoPath` from a struct
  * @param size {string} a size from `cfg.logoSizes`, e.g. "w154"
  * @return {string} the HTTPS URL, or "" when `path` is empty
- * @throws {Error} kind "tmdb" when the size is not a logo size or the path is unsafe
+ * @throws {Error} kind "tmdb" when the size is not a logo size, the path is unsafe or
+ *                 `cfg.secureBaseUrl` is not an https URL
  */
 export func logoUrl(cfg as Configuration, path as string, size as string) as string {
     return buildImageUrl($cfg, $path, $size, $cfg.logoSizes, "logo");
@@ -208,14 +214,20 @@ export func logoUrl(cfg as Configuration, path as string, size as string) as str
  *
  * @param video {Video} the video record
  * @return {string} the watch URL, or "" for another site or an empty key
+ * @throws {TmdbError} kind "tmdb" when the key is not one the site uses
  */
 export func videoUrl(video as Video) as string {
     if ($video.key == "") {
         return "";
     }
     match (strings.lower(strings.trim($video.site))) {
-        when "youtube" { return "https://www.youtube.com/watch?v=" + $video.key; }
-        when "vimeo" { return "https://vimeo.com/" + $video.key; }
+        when "youtube" { return "https://www.youtube.com/watch?v=" + youtubeKey($video.key); }
+        when "vimeo" {
+            if (not regex.matches('^[0-9]{1,20}$', $video.key)) {
+                raiseError("\"" + plain($video.key) + "\" is not a Vimeo video id");
+            }
+            return "https://vimeo.com/" + $video.key;
+        }
         else { return ""; }
     }
     return "";
@@ -229,12 +241,29 @@ export func videoUrl(video as Video) as string {
  *
  * @param video {Video} the video record
  * @return {string} the thumbnail URL, or "" when there is none to build
+ * @throws {TmdbError} kind "tmdb" when the key is not one YouTube uses
  */
 export func videoThumbnailUrl(video as Video) as string {
     if ($video.key == "" or strings.lower(strings.trim($video.site)) != "youtube") {
         return "";
     }
-    return "https://img.youtube.com/vi/" + $video.key + "/hqdefault.jpg";
+    return "https://img.youtube.com/vi/" + youtubeKey($video.key) + "/hqdefault.jpg";
+}
+
+/**
+ * Refuse a YouTube key that is not a video id. The keys are edited by
+ * TMDB's users, and another character would reshape the URL.
+ *
+ * @param key {string} the key of the video record
+ * @return {string} the same key
+ * @throws {TmdbError} kind "tmdb" when the key holds another character
+ * @internal
+ */
+func youtubeKey(key as string) {
+    if (not regex.matches('^[A-Za-z0-9_-]{1,64}$', $key)) {
+        raiseError("\"" + plain($key) + "\" is not a YouTube video id");
+    }
+    return $key;
 }
 
 /**
@@ -248,7 +277,9 @@ export func videoThumbnailUrl(video as Video) as string {
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
 export func countries(c as Client) as list of Country {
-    return countriesFrom(apiGet($c, "/3/configuration/countries", localeParams($c)), "");
+    return countriesFrom(
+        ensureList(apiGet($c, "/3/configuration/countries", localeParams($c)), ""),
+        "");
 }
 
 /**
@@ -261,7 +292,7 @@ export func countries(c as Client) as list of Country {
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
 export func languages(c as Client) as list of Language {
-    return languagesFrom(apiGet($c, "/3/configuration/languages", {}), "");
+    return languagesFrom(ensureList(apiGet($c, "/3/configuration/languages", {}), ""), "");
 }
 
 /**
@@ -275,7 +306,9 @@ export func languages(c as Client) as list of Language {
  * @throws {Error} kind "tmdb" on a transport failure or an unhappy status
  */
 export func primaryTranslations(c as Client) as list of string {
-    return nodeStringList(apiGet($c, "/3/configuration/primary_translations", {}), "");
+    return nodeStringList(
+        ensureList(apiGet($c, "/3/configuration/primary_translations", {}), ""),
+        "");
 }
 
 /**
@@ -308,9 +341,11 @@ export func timezones(c as Client) as list of TimezoneGroup {
  *
  * @param v {json.Value} the reply
  * @return {list of Department} the folded departments
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func departmentsFrom(v as json.Value) {
+    ensureList($v, "");
     def out as list of Department init [];
     for (def i in 0..nodeLength($v, "")) {
         def ptr as string init itemPointer("", $i);
@@ -327,9 +362,11 @@ func departmentsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {list of TimezoneGroup} the folded countries and their zones
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func timezoneGroupsFrom(v as json.Value) {
+    ensureList($v, "");
     def out as list of TimezoneGroup init [];
     for (def i in 0..nodeLength($v, "")) {
         def ptr as string init itemPointer("", $i);
@@ -346,9 +383,11 @@ func timezoneGroupsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {Configuration} the folded configuration
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func configurationFrom(v as json.Value) {
+    ensureImageBase(nodeString($v, "/images/secure_base_url"));
     return Configuration{
         baseUrl: nodeString($v, "/images/base_url"),
         secureBaseUrl: nodeString($v, "/images/secure_base_url"),
@@ -370,7 +409,8 @@ func configurationFrom(v as json.Value) {
  * @param allowed {list of string} the sizes valid for this kind
  * @param kind {string} what is being addressed, for the message
  * @return {string} the URL, or "" when the path is empty
- * @throws {Error} kind "tmdb" when the size is not allowed or the path is unsafe
+ * @throws {Error} kind "tmdb" when the size is not allowed, the path is unsafe or the host is not
+ *   https
  * @internal
  */
 func buildImageUrl(
@@ -392,23 +432,20 @@ func buildImageUrl(
 }
 
 /**
- * The image host to build on: `secureBaseUrl`, else `baseUrl`, else
- * `DEFAULT_IMAGE_BASE`.
- *
- * Only a hand-built `Configuration` can lack the secure host.
+ * The image host to build on: `secureBaseUrl`, or `DEFAULT_IMAGE_BASE` for
+ * a hand-built `Configuration` that names no host. `baseUrl` is plain http
+ * and never used.
  *
  * @param cfg {Configuration} the image configuration
  * @return {string} the base URL, always ending in a slash
+ * @throws {TmdbError} kind "tmdb" when the host is not an https URL
  * @internal
  */
 func imageHost(cfg as Configuration) {
-    def base as string init $cfg.secureBaseUrl;
-    if ($base == "") {
-        $base = $cfg.baseUrl;
+    if ($cfg.secureBaseUrl == "" and $cfg.baseUrl == "") {
+        return DEFAULT_IMAGE_BASE;
     }
-    if ($base == "") {
-        $base = DEFAULT_IMAGE_BASE;
-    }
+    def base as string init ensureImageBase($cfg.secureBaseUrl);
     if (not strings.endsWith($base, "/")) {
         $base = $base + "/";
     }
@@ -416,10 +453,28 @@ func imageHost(cfg as Configuration) {
 }
 
 /**
+ * Refuse an image host that is not a plain https URL.
+ *
+ * @param base {string} the candidate base URL
+ * @return {string} the same URL
+ * @throws {TmdbError} kind "tmdb" when it is not https, names no host, or
+ *   carries a user, a query or a fragment
+ * @internal
+ */
+func ensureImageBase(base as string) {
+    if (not regex.matches('^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$', $base)) {
+        raiseError("the image base URL (secureBaseUrl) must be a plain https URL, got \"" +
+            plain($base) + "\"");
+    }
+    return $base;
+}
+
+/**
  * Refuse an image path that would not address an image.
  *
- * The path may come from the caller; one carrying `..` or a scheme would
- * build a URL pointing elsewhere.
+ * TMDB's file paths are a slash, an id and an extension. The path may come
+ * from the caller; any other character could build a URL pointing
+ * elsewhere.
  *
  * @param path {string} the trimmed path
  * @return {string} the path, with a leading slash
@@ -431,11 +486,9 @@ func ensureImagePath(path as string) {
     if (not strings.startsWith($file, "/")) {
         $file = "/" + $file;
     }
-    for (def bad in ["..", "//", "?", "#", " ", ":"]) {
-        if (strings.contains($file, $bad)) {
-            raiseError("\"" + $path + "\" is not an image path - pass the `posterPath` " +
-                "(or `backdropPath`, `profilePath`, ...) field of a struct, not a URL");
-        }
+    if (not regex.matches('^/[A-Za-z0-9_-][A-Za-z0-9._-]*$', $file)) {
+        raiseError("\"" + $path + "\" is not an image path - pass the `posterPath` " +
+            "(or `backdropPath`, `profilePath`, ...) field of a struct, not a URL");
     }
     return $file;
 }

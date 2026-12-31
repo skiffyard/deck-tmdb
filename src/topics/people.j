@@ -318,9 +318,11 @@ func personPath(personId as int, suffix as string) {
  *
  * @param v {json.Value} the reply, or the root of a bundle
  * @return {Person} the folded person
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func personFrom(v as json.Value) {
+    ensureRecord($v);
     return Person{
         id: nodeInt($v, "/id"),
         name: nodeString($v, "/name"),
@@ -345,9 +347,12 @@ func personFrom(v as json.Value) {
  * @param v {json.Value} the reply
  * @param fallback {MediaKind} the kind to assume when `media_type` is absent
  * @return {PersonCredits} the folded filmography
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func personCreditsFrom(v as json.Value, fallback as MediaKind) {
+    ensureList($v, "/cast");
+    ensureList($v, "/crew");
     return PersonCredits{
         id: nodeInt($v, "/id"),
         cast: personCreditListFrom($v, "/cast", $fallback),

@@ -777,10 +777,11 @@ export func discoverMoviesAll(
     def page as int init 1;
     while (true) {
         def batch as MoviePage init discoverMovies($c, $f, $page);
+        ensureSamePage($page, $batch.page);
         for (def row in $batch.results) {
             $out[] = $row;
         }
-        if ($page >= $maxPages or not morePages($batch.page, $batch.totalPages)) {
+        if ($page >= $maxPages or not morePages($page, $batch.totalPages)) {
             return $out;
         }
         $page = $page + 1;
@@ -809,10 +810,11 @@ export func discoverShowsAll(
     def page as int init 1;
     while (true) {
         def batch as ShowPage init discoverShows($c, $f, $page);
+        ensureSamePage($page, $batch.page);
         for (def row in $batch.results) {
             $out[] = $row;
         }
-        if ($page >= $maxPages or not morePages($batch.page, $batch.totalPages)) {
+        if ($page >= $maxPages or not morePages($page, $batch.totalPages)) {
             return $out;
         }
         $page = $page + 1;
@@ -1074,18 +1076,24 @@ func ensureScore(score as float) {
 }
 
 /**
- * Refuse anything that is not a `YYYY-MM-DD` date.
+ * Refuse anything that is not a day of the calendar as `YYYY-MM-DD`.
  *
  * @param date {string} the candidate date
  * @return {string} the same date
- * @throws {Error} kind "tmdb" when the shape is wrong
+ * @throws {Error} kind "tmdb" when the shape is wrong or there is no such day
  * @internal
  */
 func ensureDate(date as string) {
     def text as string init strings.trim($date);
     def parts as list of string init strings.split($text, "-");
-    if (not isCalendarDate($parts)) {
+    if (not isDateShaped($parts)) {
         raiseError("a date must look like YYYY-MM-DD, got \"" + $text + "\"");
+    }
+    if (not isCalendarDay(
+        convert.toInt($parts[0]),
+        convert.toInt($parts[1]),
+        convert.toInt($parts[2]))) {
+        raiseError("there is no day \"" + $text + "\" in the calendar");
     }
     return $text;
 }
@@ -1097,7 +1105,7 @@ func ensureDate(date as string) {
  * @return {bool} true when the shape is right
  * @internal
  */
-func isCalendarDate(parts as list of string) {
+func isDateShaped(parts as list of string) {
     if (len($parts) != 3) {
         return false;
     }
@@ -1108,4 +1116,24 @@ func isCalendarDate(parts as list of string) {
         }
     }
     return true;
+}
+
+/**
+ * Whether a month has a day, leap years included.
+ *
+ * @param year {int} the year
+ * @param month {int} the month, 1 to 12
+ * @param day {int} the day of the month
+ * @return {bool} true when the day exists
+ * @internal
+ */
+func isCalendarDay(year as int, month as int, day as int) {
+    if ($month < 1 or $month > 12 or $day < 1) {
+        return false;
+    }
+    def days as list of int init [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if ($month == 2 and $year % 4 == 0 and ($year % 100 != 0 or $year % 400 == 0)) {
+        return $day <= 29;
+    }
+    return $day <= $days[$month - 1];
 }

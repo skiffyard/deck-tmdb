@@ -24,7 +24,7 @@ Not in scope:
 - **A deck, not core.** TMDB is one vendor's API; the deck builds on the
   bundled `rest`, `http` and `uri` modules.
 - **One `Client` value, copied by builders.** Credentials, language, region,
-  adult flag, timeout, retries, backoff and verbose mode live in `Client`;
+  adult flag, timeouts, retries, backoff and verbose mode live in `Client`;
   every `with*` builder returns a changed copy. `client`, `clientFromApiKey`
   and `clientFromEnv` (`TMDB_ACCESS_TOKEN`, `TMDB_API_KEY`, `TMDB_USER_TOKEN`,
   `TMDB_LANGUAGE`, `TMDB_REGION`, `TMDB_VERBOSE`) construct one.
@@ -49,12 +49,19 @@ Not in scope:
   whose body is not UTF-8 keeps its status.
 - **Writes are not repeated after a 5xx.** The write may have taken effect,
   and a second `createList` makes a second list. A 429 is retried for every
-  method, since TMDB did not process it. `http`'s own retries make no such
-  difference, so `exchangeWrite` repeats writes itself.
+  method, since TMDB did not process it. `clearList` is a write that TMDB
+  defines as a `GET`, and follows the rule of the writes. `http`'s own retries
+  make no such difference, so `exchangeRetrying` repeats requests itself.
+- **Two time limits.** `timeoutMs` bounds each read, so a server that sends a
+  byte now and then holds a call for as long as it likes. `requestTimeoutMs`
+  bounds one attempt from the connect to the last byte: the request runs in a
+  task that is cancelled past the deadline, which closes its socket. It covers
+  an attempt rather than the call, so a long `Retry-After` does not use it up.
 - **Pages capped at the API's own limit.** TMDB serves at most `MAX_PAGE`
   (500) pages and answers page 501 with a 400; the deck refuses it locally
   and stops paging at 500 whatever `total_pages` says. The `*All` helpers take
-  a page budget.
+  a page budget, count the pages themselves and refuse a reply that carries
+  another page number than the one asked for.
 - **Bundles through `append_to_response`.** `movieBundle`, `showBundle` and
   `personBundle` fetch a record with its sub-resources in one request; their
   paged members are page 1. A reply without one of the parts is an error.
@@ -62,9 +69,13 @@ Not in scope:
   `credits` holds only the regular cast.
 - **Lenient JSON reading, strict arguments.** TMDB writes absent values as
   `null` and mixes number and string ids, so readers default to "", 0 or
-  false and stringify numeric ids. Arguments are checked before any request:
-  ids must be positive (season and episode numbers may be 0, the specials),
-  dates `YYYY-MM-DD`, image sizes from the configuration's list for that kind.
+  false and stringify numeric ids. The envelope is checked once per kind of
+  reply: a page has a list `results` and an int `page`, a record its `id`, a
+  list reply its list, the answer to a write its `success` flag. Without that
+  a proxy's JSON would read as "no results". Arguments are checked before any
+  request: ids must be positive (season and episode numbers may be 0, the
+  specials), dates a day of the calendar as `YYYY-MM-DD`, image sizes from the
+  configuration's list for that kind.
 - **Media kinds.** `MediaKind` names the wire values (`tv` for a series,
   `tv_season`, `tv_episode`). Lists hold a kind plus an id because the film
   and series id spaces overlap.
@@ -74,27 +85,39 @@ Not in scope:
 - Every error of kind `"tmdb"` is a `TmdbError`: `status` is the HTTP status
   of a refusal, `statusCode` TMDB's own `status_code` from the body (7 an
   invalid key, 34 not found); both are 0 for a bad argument, a missing
-  credential or a transport failure.
+  credential or a reply of another shape.
 - A refusal's message names the method, URL, `HTTP <status>` and TMDB's
-  `status_message`; with no message in the body it gives a hint for the
-  status instead.
-- A reply over the transport's size cap stays kind `"limit"`.
+  `status_message`, control characters replaced and cut to 300 characters,
+  since the text ends up in terminals and logs; with no message in the body it
+  gives a hint for the status instead.
+- The generic kinds pass on, the request in front of the message: `"limit"`
+  (the reply over the size cap, or JSON nested past `json.decode`'s limit),
+  `"timeout"`, `"closed"` and `"cancelled"`. A caller that skips a title on
+  `"tmdb"` must not run on after its task was cancelled.
 - A transport failure (refused, reset, unreachable, DNS, TLS, a close
   before any reply) is the `http` module's `net.NetError`, kind `"net"`,
   passed on unchanged so its `reason`, `sent` and `replied` stay readable.
-- Any other failure of the exchange, such as a timeout, is rewrapped as a
-  `TmdbError` with status 0.
+- Any other failure of the exchange, such as a malformed HTTP reply, is
+  rewrapped as a `TmdbError` with status 0.
 
 ## Security and limits
 
 - HTTPS only, to `API_BASE` (`https://api.themoviedb.org`); there is no
   plain-http option.
 - Caller-supplied paths for the `call*` verbs are checked: a leading slash is
-  required, and `//`, `..`, `?`, `#` and whitespace are refused, so a path
-  cannot send the bearer token to another host. Account ids are checked the
-  same way, and an all-digit id is refused (v4 wants the hex account object
-  id).
+  required, and `//`, `..`, `?`, `#`, whitespace, a backslash and an encoded
+  dot, slash or backslash are refused, so a path cannot send the bearer token
+  to another host or reach another endpoint once decoded.
+- String ids (review, credit, external and account ids) travel percent-encoded
+  as one path segment, so no character of an id changes the path; `.` and `..`,
+  which encoding leaves alone, are refused. An all-digit account id is refused
+  too (v4 wants the hex account object id).
+- Image and video URLs are built from data others control. The image host must
+  be a plain `https://` URL, in the configuration reply as in one built by
+  hand; an image path is one file name; a video key must be a video id of its
+  site, since TMDB's users edit the keys.
 - Transport policy per request: idle timeout `DEFAULT_TIMEOUT_MS` (15 s),
+  deadline of an attempt `DEFAULT_REQUEST_TIMEOUT_MS` (60 s),
   `DEFAULT_RETRIES` (2) retries of 429, and of 5xx to a GET, with
   `DEFAULT_BACKOFF_MS` (500 ms) backoff, at most 3 redirects, replies capped at
   `MAX_RESPONSE_BYTES` (16 MiB).
@@ -104,12 +127,14 @@ Not in scope:
 
 ## Testing and validation
 
-- Overlays without network access (252 tests) cover builders, argument checks, headers,
-  query strings, the verbose transcript, error interpretation, the discover
-  translation table, URL building and every JSON fold, fed with reply bodies
-  taken from TMDB's documentation and kept inline in the overlays.
+- Overlays without network access beyond loopback (270 tests) cover builders,
+  argument checks, headers, query strings, the verbose transcript, error
+  interpretation, the discover translation table, URL building and every JSON
+  fold, fed with reply bodies taken from TMDB's documentation and kept inline
+  in the overlays.
 - The verbs themselves are thin and are not exercised against a server, fake
-  or live; the GET and write helpers under them are, on loopback.
+  or live; the GET and write helpers under them are, on loopback, with refusals,
+  timeouts and a cancelled task.
 - Every example needs a live credential, so CI only parses and lints them.
   `examples/lists.j` writes to the account (creates, edits and deletes a
   list); `examples/auth.j` runs the approval flow interactively.

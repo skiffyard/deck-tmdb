@@ -261,9 +261,12 @@ export func listDetails(c as Client, listId as int, page as int) as ListDetails 
  *
  * @param reply {json.Value} the reply
  * @return {ListDetails} the list's metadata and this page of its items
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func listDetailsFrom(reply as json.Value) {
+    ensureRecord($reply);
+    ensurePageReply($reply);
     return ListDetails{
         id: nodeInt($reply, "/id"),
         name: nodeString($reply, "/name"),
@@ -342,7 +345,8 @@ export func deleteList(c as Client, listId as int) as StatusResponse {
  * Remove every item from a list, keeping the list (writes).
  *
  * TMDB defines this as a `GET` on `/4/list/{id}/clear`, so a prefetching
- * or retrying layer can trigger it.
+ * or retrying layer can trigger it. The deck treats it as a write: a 5xx is
+ * not retried.
  *
  * @param c {Client} an API client carrying a user access token
  * @param listId {int} the list id
@@ -352,7 +356,7 @@ export func deleteList(c as Client, listId as int) as StatusResponse {
  */
 export func clearList(c as Client, listId as int) as StatusResponse {
     requireUser($c, "clearList");
-    return statusFrom(apiGet($c, listPath($listId, "/clear"), {}));
+    return statusFrom(apiGetWrite($c, listPath($listId, "/clear"), {}));
 }
 
 /**
@@ -424,9 +428,11 @@ export func listItemStatus(
  *
  * @param v {json.Value} the reply
  * @return {ItemStatus} whether the title is in the list
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func itemStatusFrom(v as json.Value) {
+    ensureStatus($v);
     return ItemStatus{
         success: nodeBool($v, "/success"),
         listId: nodeInt($v, "/id"),
@@ -456,10 +462,11 @@ export func listItemsAll(c as Client, listId as int, maxPages as int) as list of
     def page as int init 1;
     while (true) {
         def batch as ListDetails init listDetails($c, $listId, $page);
+        ensureSamePage($page, $batch.page);
         for (def item in $batch.results) {
             $out[] = $item;
         }
-        if ($page >= $maxPages or not morePages($batch.page, $batch.totalPages)) {
+        if ($page >= $maxPages or not morePages($page, $batch.totalPages)) {
             return $out;
         }
         $page = $page + 1;
@@ -550,9 +557,14 @@ func ensureListSort(sortBy as string) {
  *
  * @param v {json.Value} the reply
  * @return {ItemsResponse} the folded answer
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func itemsResponseFrom(v as json.Value) {
+    ensureStatus($v);
+    if (nodeBool($v, "/success")) {
+        ensureList($v, "/results");
+    }
     def rows as list of ItemOutcome init [];
     for (def i in 0..nodeLength($v, "/results")) {
         def ptr as string init itemPointer("/results", $i);

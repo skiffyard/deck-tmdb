@@ -25,14 +25,27 @@ export def const APPROVAL_BASE as string init "https://www.themoviedb.org/auth/a
  */
 export def const DEFAULT_TIMEOUT_MS as int init 15000;
 
-# The longest wait before a write is repeated, as `http` caps a GET's.
-def const MAX_WRITE_DELAY_MS as int init 30000;
+/**
+ * Whole-request deadline of a fresh client, in milliseconds.
+ *
+ * It bounds one attempt from the connect to the last byte, redirects
+ * included; a retry gets the time anew.
+ */
+export def const DEFAULT_REQUEST_TIMEOUT_MS as int init 60000;
+
+# The longest deadline `task.waitTimeout` takes.
+def const MAX_REQUEST_TIMEOUT_MS as int init 9223372036854;
+
+# The longest wait before a request is repeated.
+def const MAX_RETRY_DELAY_MS as int init 30000;
+
+# How much of TMDB's `status_message` an error shows, in characters.
+def const STATUS_MESSAGE_SHOWN as int init 300;
 
 /**
  * Times a fresh client retries a 429, or a 5xx to a GET, before giving up.
  *
- * The `http` retry policy honours a numeric `Retry-After`, which TMDB
- * sends with a 429.
+ * A numeric `Retry-After`, which TMDB sends with a 429, is honoured.
  */
 export def const DEFAULT_RETRIES as int init 2;
 
@@ -116,6 +129,8 @@ export def enum MediaKind {
  * @field region {string} two-letter release region, e.g. "US"; "" to omit
  * @field includeAdult {bool} whether search and discovery return adult titles
  * @field timeoutMs {int} per-request idle timeout in milliseconds
+ * @field requestTimeoutMs {int} deadline of one attempt at a request in milliseconds; 0 the
+ *   default, `math.MAX_INT` for none
  * @field retries {int} retry budget for a 429, and for a 5xx to a GET
  * @field backoffMs {int} base delay between retries, in milliseconds
  * @field verbose {bool} print each request, credentials redacted
@@ -128,6 +143,7 @@ export def struct Client {
     region as string,
     includeAdult as bool,
     timeoutMs as int,
+    requestTimeoutMs as int,
     retries as int,
     backoffMs as int,
     verbose as bool
@@ -320,6 +336,26 @@ export func withTimeout(c as Client, timeoutMs as int) as Client {
 }
 
 /**
+ * A copy of the client with another whole-request deadline.
+ *
+ * `withTimeout` bounds each read, so a reply that trickles in passes it;
+ * this bounds one attempt at a request from the connect to the last byte.
+ * An attempt past it is cancelled and throws kind "timeout"; a write may
+ * have taken effect by then.
+ *
+ * @param c {Client} the client to copy
+ * @param requestTimeoutMs {int} deadline in milliseconds, at most 9223372036854; 0 restores the
+ *   default, `math.MAX_INT` sets none
+ * @return {Client} the copy
+ * @throws {Error} kind "tmdb" when the deadline is out of range
+ */
+export func withRequestTimeout(c as Client, requestTimeoutMs as int) as Client {
+    def next as Client init $c;
+    $next.requestTimeoutMs = ensureRequestTimeout($requestTimeoutMs);
+    return $next;
+}
+
+/**
  * A copy of the client with another retry budget for a 429, or a 5xx to a
  * GET. A write is not repeated after a 5xx: it may have taken effect.
  *
@@ -421,16 +457,17 @@ export func hasUser(c as Client) as bool {
  *
  * For endpoints or fields this deck has no typed verb for. The credential
  * is applied as for every verb. `path` is everything after the host and
- * must start with one slash; it may not contain `..`, `?`, `#` or
- * whitespace, so query parameters go in `params`.
+ * must start with one slash; it may not contain `..`, `?`, `#`, `\`,
+ * whitespace or an encoded dot, slash or backslash, so query parameters go in `params`.
  *
  * @param c {Client} an API client
  * @param path {string} the request path, e.g. "/3/movie/550/lists"
  * @param params {map of string to string} query parameters, {} for none
  * @return {json.Value} the decoded response body
- * @throws {Error} kind "tmdb" on a bad path, a timeout, a non-2xx status, or
- *                 a body that is not JSON; a `net.NetError` (kind "net") when
- *                 the server cannot be reached
+ * @throws {Error} kind "tmdb" on a bad path, a non-2xx status, or a body
+ *                 that is not JSON; "timeout", "limit", "closed" or
+ *                 "cancelled" when the exchange ended so; a `net.NetError`
+ *                 (kind "net") when the server cannot be reached
  * @example
  *   def v as json.Value init tmdb.call($c, "/3/movie/550/lists", {"page": "1"});
  *   io.printf("in %d lists\n", json.asInt($v, "/total_results"));
@@ -448,9 +485,10 @@ export func call(c as Client, path as string, params as map of string to string)
  * @param path {string} the request path, e.g. "/4/list"
  * @param body {json.Value} the request body
  * @return {json.Value} the decoded response body
- * @throws {Error} kind "tmdb" on a bad path, a timeout, a non-2xx status, or
- *                 a body that is not JSON; a `net.NetError` (kind "net") when
- *                 the server cannot be reached
+ * @throws {Error} kind "tmdb" on a bad path, a non-2xx status, or a body
+ *                 that is not JSON; "timeout", "limit", "closed" or
+ *                 "cancelled" when the exchange ended so; a `net.NetError`
+ *                 (kind "net") when the server cannot be reached
  */
 export func callPost(c as Client, path as string, body as json.Value) as json.Value {
     return apiPost($c, ensurePath($path), $body);
@@ -465,9 +503,10 @@ export func callPost(c as Client, path as string, body as json.Value) as json.Va
  * @param path {string} the request path, e.g. "/4/list/7"
  * @param body {json.Value} the request body
  * @return {json.Value} the decoded response body
- * @throws {Error} kind "tmdb" on a bad path, a timeout, a non-2xx status, or
- *                 a body that is not JSON; a `net.NetError` (kind "net") when
- *                 the server cannot be reached
+ * @throws {Error} kind "tmdb" on a bad path, a non-2xx status, or a body
+ *                 that is not JSON; "timeout", "limit", "closed" or
+ *                 "cancelled" when the exchange ended so; a `net.NetError`
+ *                 (kind "net") when the server cannot be reached
  */
 export func callPut(c as Client, path as string, body as json.Value) as json.Value {
     return apiPut($c, ensurePath($path), $body);
@@ -483,9 +522,10 @@ export func callPut(c as Client, path as string, body as json.Value) as json.Val
  * @param path {string} the request path, e.g. "/4/list/7/items"
  * @param body {json.Value} the request body, `json.map()` for none
  * @return {json.Value} the decoded response body
- * @throws {Error} kind "tmdb" on a bad path, a timeout, a non-2xx status, or
- *                 a body that is not JSON; a `net.NetError` (kind "net") when
- *                 the server cannot be reached
+ * @throws {Error} kind "tmdb" on a bad path, a non-2xx status, or a body
+ *                 that is not JSON; "timeout", "limit", "closed" or
+ *                 "cancelled" when the exchange ended so; a `net.NetError`
+ *                 (kind "net") when the server cannot be reached
  */
 export func callDelete(c as Client, path as string, body as json.Value) as json.Value {
     return apiDelete($c, ensurePath($path), $body);
@@ -573,6 +613,7 @@ func blankClient() {
         region: "",
         includeAdult: false,
         timeoutMs: DEFAULT_TIMEOUT_MS,
+        requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
         retries: DEFAULT_RETRIES,
         backoffMs: DEFAULT_BACKOFF_MS,
         verbose: false
@@ -610,8 +651,9 @@ func raiseError(message as string) {
 }
 
 /**
- * Rethrow a transport failure as the deck's error; a reached cap stays
- * kind "limit". Callers pass a `net.NetError` (kind "net") on before this.
+ * Rethrow a transport failure as the deck's error; the generic kinds
+ * "limit", "timeout", "closed" and "cancelled" are kept. Callers pass a
+ * `net.NetError` (kind "net") on before this.
  *
  * @param what {string} the request, for the message
  * @param kind {string} the caught error's kind
@@ -619,8 +661,8 @@ func raiseError(message as string) {
  * @internal
  */
 func rethrown(what as string, kind as string, message as string) {
-    if ($kind == "limit") {
-        throw Error{kind: "limit", message: $what + " failed: " + $message};
+    if (lists.contains(["limit", "timeout", "closed", "cancelled"], $kind)) {
+        throw Error{kind: $kind, message: $what + " failed: " + $message};
     }
     raiseError($what + " failed: " + $message);
 }
@@ -670,7 +712,8 @@ func requestHeaders(c as Client) {
 }
 
 /**
- * The transport policy a request runs under.
+ * The transport policy a request runs under. `exchangeRetrying` takes the
+ * retry budget and the backoff out of it.
  *
  * @param c {Client} the client
  * @return {http.Options} timeout, body cap, 3 redirects and retry budget
@@ -780,15 +823,57 @@ func logRequest(c as Client, verb as string, url as string, params as map of str
  * @param path {string} an already-validated path
  * @param params {map of string to string} query parameters
  * @return {json.Value} the decoded body
- * @throws {Error} kind "tmdb" on a timeout or an unhappy status; a
- *   `net.NetError` (kind "net") when the server cannot be reached
+ * @throws {Error} kind "tmdb" on an unhappy status; a failed exchange as
+ *   `rethrown`; a `net.NetError` (kind "net") when the server cannot be
+ *   reached
  * @internal
  */
 func apiGet(c as Client, path as string, params as map of string to string) {
+    return getChecked($c, $path, $params, true);
+}
+
+/**
+ * GET a path that changes something, and decode the reply: repeated only
+ * after a 429, as every write.
+ *
+ * @param c {Client} the client
+ * @param path {string} an already-validated path
+ * @param params {map of string to string} query parameters
+ * @return {json.Value} the decoded body
+ * @throws {Error} as `apiGet`
+ * @internal
+ */
+func apiGetWrite(c as Client, path as string, params as map of string to string) {
+    return getChecked($c, $path, $params, false);
+}
+
+/**
+ * The GET under `apiGet` and `apiGetWrite`.
+ *
+ * @param c {Client} the client
+ * @param path {string} an already-validated path
+ * @param params {map of string to string} query parameters
+ * @param repeatable {bool} whether a 5xx is retried
+ * @return {json.Value} the decoded body
+ * @throws {Error} as `apiGet`
+ * @internal
+ */
+func getChecked(
+    c as Client,
+    path as string,
+    params as map of string to string,
+    repeatable as bool) {
+    def deadline as int init ensureRequestTimeout($c.requestTimeoutMs);
     def query as map of string to string init withCredential($c, $params);
     def url as string init API_BASE + $path;
     logRequest($c, "GET", $url, $query);
-    def reply as rest.Response init runGet(restClient($c), $path, $query, $url);
+    def reply as rest.Response init runGet(
+        restClient($c),
+        $path,
+        $query,
+        $url,
+        $deadline,
+        $repeatable);
     return decodeChecked($reply, "GET " + $url);
 }
 
@@ -799,8 +884,9 @@ func apiGet(c as Client, path as string, params as map of string to string) {
  * @param path {string} an already-validated path
  * @param body {json.Value} the request body
  * @return {json.Value} the decoded body
- * @throws {Error} kind "tmdb" on a timeout or an unhappy status; a
- *   `net.NetError` (kind "net") when the server cannot be reached
+ * @throws {Error} kind "tmdb" on an unhappy status; a failed exchange as
+ *   `rethrown`; a `net.NetError` (kind "net") when the server cannot be
+ *   reached
  * @internal
  */
 func apiPost(c as Client, path as string, body as json.Value) {
@@ -818,8 +904,9 @@ func apiPost(c as Client, path as string, body as json.Value) {
  * @param path {string} an already-validated path
  * @param body {json.Value} the request body
  * @return {json.Value} the decoded body
- * @throws {Error} kind "tmdb" on a timeout or an unhappy status; a
- *   `net.NetError` (kind "net") when the server cannot be reached
+ * @throws {Error} kind "tmdb" on an unhappy status; a failed exchange as
+ *   `rethrown`; a `net.NetError` (kind "net") when the server cannot be
+ *   reached
  * @internal
  */
 func apiPut(c as Client, path as string, body as json.Value) {
@@ -837,8 +924,9 @@ func apiPut(c as Client, path as string, body as json.Value) {
  * @param path {string} an already-validated path
  * @param body {json.Value} the request body
  * @return {json.Value} the decoded body
- * @throws {Error} kind "tmdb" on a timeout or an unhappy status; a
- *   `net.NetError` (kind "net") when the server cannot be reached
+ * @throws {Error} kind "tmdb" on an unhappy status; a failed exchange as
+ *   `rethrown`; a `net.NetError` (kind "net") when the server cannot be
+ *   reached
  * @internal
  */
 func apiDelete(c as Client, path as string, body as json.Value) {
@@ -850,16 +938,21 @@ func apiDelete(c as Client, path as string, body as json.Value) {
 }
 
 /**
- * Send a request and read the reply as text. The body of a refusal that is
- * not UTF-8 reads as "", so its status is not lost.
+ * Send a request once and read the reply as text. The body of a refusal
+ * that is not UTF-8 reads as "", so its status is not lost.
+ *
+ * The request runs in a task: past the deadline the task is cancelled,
+ * which closes its socket.
  *
  * @param r {rest.Client} the configured REST client: base URL, headers and policy
  * @param method {string} the HTTP method
  * @param path {string} the request path
  * @param query {map of string to string} query parameters
  * @param body {string} the request body, "" for none
+ * @param deadlineMs {int} the most the exchange may take, `math.MAX_INT` for no limit
  * @return {rest.Response} the reply, whatever its status
- * @throws {Error} kind "tmdb" for a 2xx reply that is not UTF-8; else as `http.sendBytes`
+ * @throws {Error} kind "tmdb" for a 2xx reply that is not UTF-8, "timeout" past the deadline; else
+ *   as `http.sendBytes`
  * @internal
  */
 func exchange(
@@ -867,13 +960,36 @@ func exchange(
     method as string,
     path as string,
     query as map of string to string,
-    body as string) {
-    def reply as http.BytesResponse init http.sendBytes(
-        $method,
-        $r.baseUrl + $path + queryString($query),
-        $r.headers,
-        encoding.encode("utf-8", $body),
-        $r.options);
+    body as string,
+    deadlineMs as int) {
+    def url as string init $r.baseUrl + $path + queryString($query);
+    def t as task of http.BytesResponse init spawn {
+        return http.sendBytes(
+            $method,
+            $url,
+            $r.headers,
+            encoding.encode("utf-8", $body),
+            $r.options);
+    };
+    def reply as http.BytesResponse;
+    try {
+        if ($deadlineMs == math.MAX_INT) {
+            $reply = task.wait($t);
+        } else {
+            $reply = task.waitTimeout($t, $deadlineMs);
+        }
+    } catch (e) {
+        def running as bool init not task.poll($t);
+        task.cancel($t);
+        task.discard($t);
+        if ($running and $e.kind == "timeout") {
+            throw Error{
+                kind: "timeout",
+                message: "no complete reply within " + convert.toString($deadlineMs) + " ms"
+            };
+        }
+        throw $e;
+    }
     def content as string init "";
     try {
         $content = encoding.decode("utf-8", $reply.body);
@@ -887,20 +1003,28 @@ func exchange(
 
 /**
  * Run a GET, translating a transport error into the deck's own; a
- * `net.NetError` and a reached cap keep their kinds.
+ * `net.NetError` and the generic kinds pass on.
  *
  * @param r {rest.Client} the configured REST client
  * @param path {string} the request path
  * @param query {map of string to string} query parameters
  * @param url {string} the full URL, for the error message
+ * @param deadlineMs {int} the most one attempt may take, `math.MAX_INT` for no limit
+ * @param repeatable {bool} whether a 5xx is retried; false for a GET that writes
  * @return {rest.Response} the raw response, whatever its status
- * @throws {Error} kind "tmdb" wrapping a failed exchange; a `net.NetError`
- *   (kind "net") passed on unchanged; kind "limit" for a reply over the cap
+ * @throws {Error} as `rethrown` for a failed exchange; a `net.NetError`
+ *   (kind "net") passed on unchanged
  * @internal
  */
-func runGet(r as rest.Client, path as string, query as map of string to string, url as string) {
+func runGet(
+    r as rest.Client,
+    path as string,
+    query as map of string to string,
+    url as string,
+    deadlineMs as int,
+    repeatable as bool) {
     try {
-        return exchange($r, "GET", $path, $query, "");
+        return exchangeRetrying($r, "GET", $path, $query, "", $deadlineMs, $repeatable);
     } catch (e) {
         # a transport failure goes on as the net.NetError it is, fields intact
         if ($e.kind == "net") {
@@ -912,54 +1036,60 @@ func runGet(r as rest.Client, path as string, query as map of string to string, 
 }
 
 /**
- * Send a write, repeating it only after a 429, which TMDB did not process.
- * A write answered 5xx may have taken effect, so its reply is returned.
+ * Send a request, repeating it after a 429, which TMDB did not process,
+ * and after a 5xx when it is `repeatable`. A write answered 5xx may have
+ * taken effect, so its reply is returned.
  *
  * @param r {rest.Client} the configured REST client; its `maxRetries` and `backoffMs` apply
  * @param method {string} the HTTP method
  * @param path {string} the request path
  * @param query {map of string to string} query parameters
  * @param body {string} the request body
+ * @param deadlineMs {int} the most one attempt may take, `math.MAX_INT` for no limit
+ * @param repeatable {bool} whether a 5xx is retried
  * @return {rest.Response} the reply, whatever its status
  * @throws {Error} as `exchange`
  * @internal
  */
-func exchangeWrite(
+func exchangeRetrying(
     r as rest.Client,
     method as string,
     path as string,
     query as map of string to string,
-    body as string) {
+    body as string,
+    deadlineMs as int,
+    repeatable as bool) {
     def budget as int init $r.options.maxRetries;
-    # http's own retries repeat any method on a 5xx
+    # http's own retries repeat any method on a 5xx, and would share one deadline
     $r.options.maxRetries = 0;
     def attempt as int init 0;
-    def reply as rest.Response init exchange($r, $method, $path, $query, $body);
-    while ($reply.status == 429 and $attempt < $budget) {
-        time.sleep(time.fromMilliseconds(writeDelayMs(
+    def reply as rest.Response init exchange($r, $method, $path, $query, $body, $deadlineMs);
+    while ($attempt < $budget and
+        ($reply.status == 429 or ($repeatable and $reply.status >= 500 and $reply.status < 600))) {
+        time.sleep(time.fromMilliseconds(retryDelayMs(
             $reply.headers,
             $attempt,
             $r.options.backoffMs)));
         $attempt = $attempt + 1;
-        $reply = exchange($r, $method, $path, $query, $body);
+        $reply = exchange($r, $method, $path, $query, $body, $deadlineMs);
     }
     return $reply;
 }
 
 /**
- * The wait before a write is repeated: the base delay doubled per attempt,
- * or a longer numeric `Retry-After`, at most `MAX_WRITE_DELAY_MS`.
+ * The wait before a request is repeated: the base delay doubled per
+ * attempt, or a longer numeric `Retry-After`, at most `MAX_RETRY_DELAY_MS`.
  *
- * @param headers {map of string to string} the headers of the 429
- * @param attempt {int} how many times the write was repeated so far
+ * @param headers {map of string to string} the headers of the refusal
+ * @param attempt {int} how many times the request was repeated so far
  * @param baseMs {int} the base delay in milliseconds
  * @return {int} the wait in milliseconds
  * @internal
  */
-func writeDelayMs(headers as map of string to string, attempt as int, baseMs as int) {
+func retryDelayMs(headers as map of string to string, attempt as int, baseMs as int) {
     def delay as int init $baseMs;
     for (def i in 0..$attempt) {
-        if ($delay < MAX_WRITE_DELAY_MS) {
+        if ($delay < MAX_RETRY_DELAY_MS) {
             $delay = $delay * 2;
         }
     }
@@ -968,10 +1098,10 @@ func writeDelayMs(headers as map of string to string, attempt as int, baseMs as 
         if (regex.matches('^[0-9]{1,6}$', $asked)) {
             $delay = math.max($delay, convert.toInt($asked) * 1000);
         } elseif (isDigits($asked)) {
-            $delay = MAX_WRITE_DELAY_MS;
+            $delay = MAX_RETRY_DELAY_MS;
         }
     }
-    return math.min($delay, MAX_WRITE_DELAY_MS);
+    return math.min($delay, MAX_RETRY_DELAY_MS);
 }
 
 /**
@@ -987,8 +1117,8 @@ func writeDelayMs(headers as map of string to string, attempt as int, baseMs as 
  * @param body {json.Value} the request body
  * @param what {string} the method and URL, for the error message
  * @return {rest.Response} the raw response, whatever its status
- * @throws {Error} kind "tmdb" wrapping a failed exchange; a `net.NetError`
- *   (kind "net") passed on unchanged; kind "limit" for a reply over the cap
+ * @throws {Error} as `rethrown` for a failed exchange; a `net.NetError`
+ *   (kind "net") passed on unchanged
  * @internal
  */
 func runBody(
@@ -998,10 +1128,11 @@ func runBody(
     query as map of string to string,
     body as json.Value,
     what as string) {
+    def deadline as int init ensureRequestTimeout($c.requestTimeoutMs);
     def r as rest.Client init restClient($c);
     $r.headers["Content-Type"] = "application/json;charset=utf-8";
     try {
-        return exchangeWrite($r, $method, $path, $query, json.encode($body));
+        return exchangeRetrying($r, $method, $path, $query, json.encode($body), $deadline, false);
     } catch (e) {
         # a transport failure goes on as the net.NetError it is, fields intact
         if ($e.kind == "net") {
@@ -1036,7 +1167,8 @@ func queryString(params as map of string to string) {
  * @param reply {rest.Response} the raw response
  * @param what {string} the method and URL, for the error message
  * @return {json.Value} the decoded body
- * @throws {TmdbError} kind "tmdb" on a non-2xx status or a body that is not JSON
+ * @throws {TmdbError} kind "tmdb" on a non-2xx status or a body that is not JSON; an `Error` of
+ *   kind "limit" as `decodeBody`
  * @internal
  */
 func decodeChecked(reply as rest.Response, what as string) {
@@ -1087,17 +1219,33 @@ func statusCodeOf(body as string) {
 }
 
 /**
+ * TMDB's text as an error message carries it: one line, control characters
+ * as spaces, at most `STATUS_MESSAGE_SHOWN` characters.
+ *
+ * @param text {string} the text from the reply
+ * @return {string} the cleaned text
+ * @internal
+ */
+func plain(text as string) {
+    def line as string init strings.trim(regex.replace('\p{Cc}+', $text, " "));
+    if (len($line) > STATUS_MESSAGE_SHOWN) {
+        return $line[..STATUS_MESSAGE_SHOWN] + "...";
+    }
+    return $line;
+}
+
+/**
  * The `status_message` out of an error body, "" when there is none.
  *
  * @param body {string} the raw response body
- * @return {string} TMDB's own explanation, or ""
+ * @return {string} TMDB's own explanation, cleaned by `plain`, or ""
  * @internal
  */
 func statusMessage(body as string) {
     try {
         def doc as json.Value init json.decode($body);
         if (json.has($doc, "/status_message")) {
-            return json.asString($doc, "/status_message");
+            return plain(json.asString($doc, "/status_message"));
         }
         return "";
     } catch (e) {
@@ -1131,13 +1279,17 @@ func statusHint(status as int) {
  * @param body {string} the raw response body
  * @param what {string} the method and URL, for the error message
  * @return {json.Value} the decoded document
- * @throws {Error} kind "tmdb" when the body is not JSON
+ * @throws {Error} kind "tmdb" when the body is not JSON, "limit" when it
+ *   nests past what `json.decode` reads
  * @internal
  */
 func decodeBody(body as string, what as string) {
     try {
         return json.decode($body);
     } catch (e) {
+        if ($e.kind == "limit") {
+            rethrown($what, $e.kind, $e.message);
+        }
         raiseError($what + " did not answer JSON: " + $e.message);
     }
     return json.map();
@@ -1211,6 +1363,27 @@ func ensureId(id as int, what as string) {
 }
 
 /**
+ * Refuse a request deadline that cannot be kept.
+ *
+ * @param ms {int} the deadline in milliseconds
+ * @return {int} the deadline, the default for 0
+ * @throws {Error} kind "tmdb" when it is negative, or past
+ *                 `MAX_REQUEST_TIMEOUT_MS` and not `math.MAX_INT`
+ * @internal
+ */
+func ensureRequestTimeout(ms as int) {
+    if ($ms < 0 or ($ms > MAX_REQUEST_TIMEOUT_MS and $ms != math.MAX_INT)) {
+        raiseError("the request timeout must be 0 to " +
+            convert.toString(MAX_REQUEST_TIMEOUT_MS) + " ms, or math.MAX_INT for none, got " +
+            convert.toString($ms));
+    }
+    if ($ms == 0) {
+        return DEFAULT_REQUEST_TIMEOUT_MS;
+    }
+    return $ms;
+}
+
+/**
  * Refuse a page number TMDB will not serve.
  *
  * Pages start at 1 and stop at `MAX_PAGE`; asking for 0 or 501 is a 400
@@ -1257,8 +1430,10 @@ func ensureNumber(number as int, what as string) {
  * Refuse a path that is not a safe TMDB request path.
  *
  * The caller's path lands in the URL verbatim, so a path without a
- * leading slash, starting `//`, or holding `..`, `?`, `#` or whitespace
- * could reshape the request or send the credential to another host.
+ * leading slash, starting `//`, or holding `..`, `?`, `#`, a backslash or
+ * whitespace could reshape the request or send the credential to another
+ * host. An encoded dot, slash or backslash would reach another endpoint
+ * once the server decodes it.
  *
  * @param path {string} the candidate path
  * @return {string} the trimmed path
@@ -1279,7 +1454,29 @@ func ensurePath(path as string) {
                 "\" - put query parameters in the params map");
         }
     }
+    if (regex.matches('(?i)\\|%2e|%2f|%5c', $value)) {
+        raiseError("the path must not contain a backslash or an encoded dot, slash or " +
+            "backslash, got \"" + $value + "\"");
+    }
     return $value;
+}
+
+/**
+ * A string id as one path segment, percent-encoded, so no character of it
+ * can change the path.
+ *
+ * @param value {string} the candidate id
+ * @param what {string} what it identifies, for the message
+ * @return {string} the trimmed id, encoded
+ * @throws {Error} kind "tmdb" when the id is blank, "." or ".."
+ * @internal
+ */
+func pathSegment(value as string, what as string) {
+    def id as string init ensureText($value, $what);
+    if ($id == "." or $id == "..") {
+        raiseError("the " + $what + " must not be \"" + $id + "\"");
+    }
+    return uri.encode($id);
 }
 
 /**
@@ -1416,6 +1613,120 @@ func boolParam(value as bool) {
         return "true";
     }
     return "false";
+}
+
+/**
+ * Throw for a reply that is not of the kind its endpoint documents.
+ *
+ * The `node*` readers forgive an absent or `null` field; these checks look
+ * at the envelope once, so another server's JSON is not an empty result.
+ *
+ * @param missing {string} what the reply lacks
+ * @throws {TmdbError} kind "tmdb" always, status 0
+ * @internal
+ */
+func raiseShape(missing as string) {
+    raiseError("unexpected reply shape: no " + $missing);
+}
+
+/**
+ * Refuse a reply without a list at a pointer.
+ *
+ * @param v {json.Value} the reply
+ * @param ptr {string} a JSON Pointer to the list, "" for the root
+ * @return {json.Value} the same reply
+ * @throws {TmdbError} kind "tmdb" when there is no list
+ * @internal
+ */
+func ensureList(v as json.Value, ptr as string) {
+    if (not json.has($v, $ptr) or json.typeOf($v, $ptr) != "list") {
+        raiseShape("list at \"" + $ptr + "\"");
+    }
+    return $v;
+}
+
+/**
+ * Refuse a reply without an object at a pointer.
+ *
+ * @param v {json.Value} the reply
+ * @param ptr {string} a JSON Pointer to the object, "" for the root
+ * @return {json.Value} the same reply
+ * @throws {TmdbError} kind "tmdb" when there is no object
+ * @internal
+ */
+func ensureObject(v as json.Value, ptr as string) {
+    if (not json.has($v, $ptr) or json.typeOf($v, $ptr) != "map") {
+        raiseShape("object at \"" + $ptr + "\"");
+    }
+    return $v;
+}
+
+/**
+ * Refuse a reply that has none of the members its kind carries.
+ *
+ * @param v {json.Value} the reply
+ * @param ptrs {list of string} JSON Pointers, at least one of which must be there
+ * @return {json.Value} the same reply
+ * @throws {TmdbError} kind "tmdb" when none is there
+ * @internal
+ */
+func ensureAnyOf(v as json.Value, ptrs as list of string) {
+    ensureObject($v, "");
+    for (def ptr in $ptrs) {
+        if (json.has($v, $ptr)) {
+            return $v;
+        }
+    }
+    raiseShape("member of " + strings.join($ptrs, ", "));
+    return $v;
+}
+
+/**
+ * Refuse a record reply without its `id`.
+ *
+ * @param v {json.Value} the reply
+ * @return {json.Value} the same reply
+ * @throws {TmdbError} kind "tmdb" when the root is no object or has no id
+ * @internal
+ */
+func ensureRecord(v as json.Value) {
+    ensureObject($v, "");
+    if (nodeString($v, "/id") == "") {
+        raiseShape("\"id\"");
+    }
+    return $v;
+}
+
+/**
+ * Refuse a page reply without a list `results` and an int `page`.
+ *
+ * @param v {json.Value} the reply
+ * @return {json.Value} the same reply
+ * @throws {TmdbError} kind "tmdb" when either is missing
+ * @internal
+ */
+func ensurePageReply(v as json.Value) {
+    ensureList($v, "/results");
+    if (not json.has($v, "/page") or json.typeOf($v, "/page") != "int") {
+        raiseShape("page number at \"/page\"");
+    }
+    return $v;
+}
+
+/**
+ * Refuse a write reply without its `success` flag.
+ *
+ * @param v {json.Value} the reply
+ * @return {json.Value} the same reply
+ * @throws {TmdbError} kind "tmdb" when there is none
+ * @internal
+ */
+func ensureStatus(v as json.Value) {
+    ensureObject($v, "");
+    if (not json.has($v, "/success")) {
+        raiseShape("\"success\"");
+    }
+    return $v;
 }
 
 /**

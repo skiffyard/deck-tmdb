@@ -72,7 +72,8 @@ assign the result:
 $c = tmdb.withLanguage($c, "de-DE");   # translated titles and overviews
 $c = tmdb.withRegion($c, "DE");        # release dates, certifications, cinemas
 $c = tmdb.withAdult($c, false);        # the default
-$c = tmdb.withTimeout($c, 10000);      # ms; 0 restores 15000
+$c = tmdb.withTimeout($c, 10000);      # ms without a byte; 0 restores 15000
+$c = tmdb.withRequestTimeout($c, 90000);   # ms for the whole reply; 0 restores 60000
 $c = tmdb.withRetries($c, 3);          # default 2
 $c = tmdb.withBackoff($c, 1000);       # ms; 0 restores 500
 ```
@@ -136,7 +137,7 @@ io.printf("in %d lists\n", json.asInt($raw, "/total_results"));
 ```
 
 It applies the credential, timeout and retry policy, and refuses a path that
-does not start with `/`, starts with `//`, or contains `..`, `?`, `#` or
-whitespace, so the credential cannot be sent elsewhere. Query parameters go in
+does not start with `/`, starts with `//`, or contains `..`, `?`, `#`,
+whitespace, a backslash or an encoded dot, slash or backslash, so the credential cannot be sent elsewhere. Query parameters go in
 the map. `tmdb.callPost`, `tmdb.callPut` and `tmdb.callDelete` send a JSON
 body; pass `json.map()` for none.

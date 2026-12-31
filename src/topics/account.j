@@ -126,9 +126,11 @@ export func accountLists(c as Client, accountId as string, page as int) as ListP
  *
  * @param v {json.Value} the reply
  * @return {ListPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func listPageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of ListSummary init [];
     for (def i in 0..nodeLength($v, "/results")) {
         $rows[] = listSummaryFrom($v, itemPointer("/results", $i));
@@ -328,18 +330,12 @@ func accountPath(accountId as string, suffix as string) {
  * from v4, so an all-digit id is refused here with a message.
  *
  * @param accountId {string} the candidate id
- * @return {string} the trimmed id
- * @throws {Error} kind "tmdb" when the id is blank, numeric, or unsafe in a path
+ * @return {string} the trimmed id as a path segment
+ * @throws {Error} kind "tmdb" when the id is blank, numeric, "." or ".."
  * @internal
  */
 func ensureAccountId(accountId as string) {
-    def id as string init ensureText($accountId, "account object id");
-    for (def bad in ["/", "..", "?", "#", " ", "\t", "\n", "\r"]) {
-        if (strings.contains($id, $bad)) {
-            raiseError("the account object id must not contain \"" + $bad + "\", got \"" +
-                $id + "\"");
-        }
-    }
+    def id as string init pathSegment($accountId, "account object id");
     if (isDigits($id)) {
         raiseError("\"" + $id + "\" is the numeric v3 account id; v4 wants the account " +
             "*object* id, the hex string that came back with the access token " +

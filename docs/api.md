@@ -13,7 +13,9 @@ alike.
 What the deck does on top of the HTTP API:
 
 - Replies are value-semantic structs. A `null` or missing field reads as `""`,
-  `0`, `false` or `[]`, so a struct is always safe to read.
+  `0`, `false` or `[]`, so a struct is always safe to read. A reply that is
+  not of the endpoint's kind (a page without `results`, a record without its
+  `id`) is an error.
 - Films and series share field names: `title` is filled from `title` or
   `name`, `releaseDate` from `release_date` or `first_air_date`, and the
   discovery filter writes `primary_release_date.gte` or `first_air_date.gte`
@@ -23,7 +25,8 @@ What the deck does on top of the HTTP API:
   `..`.
 - A failure is a `tmdb.TmdbError` (kind `"tmdb"`), carrying TMDB's own
   `status_message` when there is one, and the HTTP `status` and TMDB's
-  `statusCode` as fields; a reply over the size cap is kind `"limit"` and a
-  network failure a `net.NetError` (kind `"net"`).
+  `statusCode` as fields; a network failure is a `net.NetError` (kind
+  `"net"`), and an exchange that timed out, was cut short, passed a cap or was
+  cancelled is kind `"timeout"`, `"closed"`, `"limit"` or `"cancelled"`.
 - `tmdb.call`, `tmdb.callPost`, `tmdb.callPut` and `tmdb.callDelete` reach
   any endpoint without a typed verb.

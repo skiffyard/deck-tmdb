@@ -177,7 +177,7 @@ func testWatchOffersListFoldEnumeratesTheCountryKeys() {
     testing.assertEqual($offers[0].flatrate[0].providerName, "Netflix");
     testing.assertEqual($offers[1].region, "US");
     testing.assertEqual(len($offers[1].rent), 1);
-    testing.assertEqual(len(watchOffersListFrom(json.decode('{"id": 1}'))), 0);
+    testing.assertEqual(len(watchOffersListFrom(json.decode('{"id": 1, "results": {}}'))), 0);
 }
 
 func testOffersInIsSafeToWalkWhenThereAreNone() {

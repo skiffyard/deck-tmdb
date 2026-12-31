@@ -213,19 +213,7 @@ export func movie(c as Client, movieId as int) as Movie {
 export func movieBundle(c as Client, movieId as int) as MovieBundle {
     def params as map of string to string init localeParams($c);
     $params["append_to_response"] = strings.join(MOVIE_APPENDICES, ",");
-    def reply as json.Value init apiGet($c, moviePath($movieId, ""), $params);
-    return MovieBundle{
-        movie: movieFrom($reply),
-        credits: creditsFrom(appended($reply, "credits")),
-        images: imagesFrom(appended($reply, "images")),
-        videos: videosFrom(appended($reply, "videos")),
-        keywords: keywordsFrom($reply, "/keywords/keywords"),
-        externalIds: externalIdsFrom(appended($reply, "external_ids")),
-        recommendations: moviePageFrom(appended($reply, "recommendations")),
-        similar: moviePageFrom(appended($reply, "similar")),
-        reviews: reviewPageFrom(appended($reply, "reviews")),
-        watchOffers: watchOffersListFrom(appended($reply, "watch/providers"))
-    };
+    return movieBundleFrom(apiGet($c, moviePath($movieId, ""), $params));
 }
 
 /**
@@ -626,9 +614,11 @@ func moviePath(movieId as int, suffix as string) {
  *
  * @param v {json.Value} the reply, or the root of a bundle
  * @return {Movie} the folded film
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func movieFrom(v as json.Value) {
+    ensureRecord($v);
     return Movie{
         id: nodeInt($v, "/id"),
         title: nodeString($v, "/title"),
@@ -664,9 +654,11 @@ func movieFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {list of ReleaseGroup} the folded groups, one per country
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func releaseGroupsFrom(v as json.Value) {
+    ensureList($v, "/results");
     def out as list of ReleaseGroup init [];
     for (def i in 0..nodeLength($v, "/results")) {
         def ptr as string init itemPointer("/results", $i);
@@ -706,12 +698,37 @@ func releaseDatesFrom(v as json.Value, ptr as string) {
  *
  * @param v {json.Value} the reply
  * @return {list of WatchOffers} one entry per country, in TMDB's order
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func watchOffersListFrom(v as json.Value) {
+    ensureObject($v, "/results");
     def out as list of WatchOffers init [];
     for (def region in nodeKeys($v, "/results")) {
         $out[] = watchOffersFrom($v, "/results/" + pointerToken($region), $region);
     }
     return $out;
+}
+
+/**
+ * Fold a bundle reply.
+ *
+ * @param reply {json.Value} the record with its appended parts
+ * @return {MovieBundle} the folded bundle
+ * @throws {TmdbError} kind "tmdb" when a part is missing or has another shape
+ * @internal
+ */
+func movieBundleFrom(reply as json.Value) {
+    return MovieBundle{
+        movie: movieFrom($reply),
+        credits: creditsFrom(appended($reply, "credits")),
+        images: imagesFrom(appended($reply, "images")),
+        videos: videosFrom(appended($reply, "videos")),
+        keywords: keywordsFrom(appended($reply, "keywords"), "/keywords"),
+        externalIds: externalIdsFrom(appended($reply, "external_ids")),
+        recommendations: moviePageFrom(appended($reply, "recommendations")),
+        similar: moviePageFrom(appended($reply, "similar")),
+        reviews: reviewPageFrom(appended($reply, "reviews")),
+        watchOffers: watchOffersListFrom(appended($reply, "watch/providers"))
+    };
 }

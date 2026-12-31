@@ -117,7 +117,8 @@ tmdb.deleteList($c, $listId);   # irreversible, with no confirmation
 ```
 
 TMDB defines `clearList` as a `GET` on `/4/list/{id}/clear`, so a layer that
-prefetches or replays GET requests can trigger it.
+prefetches or replays GET requests can trigger it. The deck retries it as a
+write: after a 429 only.
 
 ## Example
 

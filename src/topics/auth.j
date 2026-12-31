@@ -128,14 +128,7 @@ export func accessToken(c as Client, approvedToken as string) as AccessToken {
         json.map(),
         "/request_token",
         ensureText($approvedToken, "request token"));
-    def reply as json.Value init apiPost(appClient($c), "/4/auth/access_token", $body);
-    return AccessToken{
-        accessToken: nodeString($reply, "/access_token"),
-        accountId: nodeString($reply, "/account_id"),
-        success: nodeBool($reply, "/success"),
-        statusCode: nodeInt($reply, "/status_code"),
-        statusMessage: nodeString($reply, "/status_message")
-    };
+    return accessTokenFrom(apiPost(appClient($c), "/4/auth/access_token", $body));
 }
 
 /**
@@ -171,13 +164,59 @@ export func logout(c as Client, userToken as string) as StatusResponse {
  */
 func requestTokenBody(c as Client, body as json.Value) {
     requireBearer($c, "requestToken");
-    def reply as json.Value init apiPost(appClient($c), "/4/auth/request_token", $body);
+    return requestTokenFrom(apiPost(appClient($c), "/4/auth/request_token", $body));
+}
+
+/**
+ * Fold a request-token reply.
+ *
+ * @param reply {json.Value} the reply
+ * @return {RequestToken} the folded reply
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
+ * @internal
+ */
+func requestTokenFrom(reply as json.Value) {
+    ensureGranted($reply, "/request_token");
     return RequestToken{
         requestToken: nodeString($reply, "/request_token"),
         success: nodeBool($reply, "/success"),
         statusCode: nodeInt($reply, "/status_code"),
         statusMessage: nodeString($reply, "/status_message")
     };
+}
+
+/**
+ * Fold an access-token reply.
+ *
+ * @param reply {json.Value} the reply
+ * @return {AccessToken} the folded reply
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
+ * @internal
+ */
+func accessTokenFrom(reply as json.Value) {
+    ensureGranted($reply, "/access_token");
+    return AccessToken{
+        accessToken: nodeString($reply, "/access_token"),
+        accountId: nodeString($reply, "/account_id"),
+        success: nodeBool($reply, "/success"),
+        statusCode: nodeInt($reply, "/status_code"),
+        statusMessage: nodeString($reply, "/status_message")
+    };
+}
+
+/**
+ * Refuse a token reply that reports success without the token.
+ *
+ * @param reply {json.Value} the reply
+ * @param ptr {string} a JSON Pointer to the token
+ * @throws {TmdbError} kind "tmdb" when the `success` flag or the token is missing
+ * @internal
+ */
+func ensureGranted(reply as json.Value, ptr as string) {
+    ensureStatus($reply);
+    if (nodeBool($reply, "/success") and nodeString($reply, $ptr) == "") {
+        raiseShape("token at \"" + $ptr + "\"");
+    }
 }
 
 /**

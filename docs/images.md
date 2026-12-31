@@ -59,8 +59,13 @@ if ($url == "") {
 }
 ```
 
-A path carrying a scheme, a `..` segment, a query string or whitespace throws,
-so a caller-supplied string cannot point the URL at another host.
+A path is one file name of ASCII letters, digits, `.`, `_` and `-`, with or
+without its leading slash. Anything else throws, so a caller-supplied string
+cannot point the URL elsewhere.
+
+`secureBaseUrl` must be an `https://` URL, in a reply and in a `Configuration`
+built by hand; `baseUrl` (plain http) is never used. A `Configuration` with
+neither uses `DEFAULT_IMAGE_BASE`.
 
 ## Choosing among images
 
@@ -92,6 +97,9 @@ A `Video` is a `site` and a `key`. `tmdb.videoUrl` builds the link for YouTubeâ„
 and Vimeoâ„¢ and returns `""` for any other site or an empty key.
 `tmdb.videoThumbnailUrl` works for YouTube only (`hqdefault.jpg`); a Vimeo
 thumbnail needs a call to Vimeo's API.
+
+TMDB's users edit the keys. One that is not a video id of its site (YouTube:
+letters, digits, `_` and `-`; Vimeo: digits) throws kind `"tmdb"`.
 
 ```jennifer
 for (def v in tmdb.movieVideos($c, 550)) {

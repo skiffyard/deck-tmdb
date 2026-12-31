@@ -32,14 +32,12 @@ func accountIdThatIsNumeric() {
     ensureAccountId("548");
 }
 
-func testEnsureAccountIdRefusesPathCharacters() {
-    testing.assertThrows("accountIdWithASlash", "tmdb");
+func testAnAccountIdIsOnePathSegment() {
+    testing.assertEqual(
+        accountPath("ab/cd?e#f%2F", "/lists"),
+        "/4/account/ab%2Fcd%3Fe%23f%252F/lists");
     testing.assertThrows("accountIdWithTraversal", "tmdb");
     testing.assertThrows("accountIdThatIsBlank", "tmdb");
-}
-
-func accountIdWithASlash() {
-    ensureAccountId("abc/def");
 }
 
 func accountIdWithTraversal() {

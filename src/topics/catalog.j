@@ -315,7 +315,7 @@ export func company(c as Client, companyId as int) as CompanyDetails {
  */
 export func companyAlternativeNames(c as Client, companyId as int) as list of string {
     return nodeFieldList(
-        apiGet($c, companyPath($companyId, "/alternative_names"), {}),
+        ensureList(apiGet($c, companyPath($companyId, "/alternative_names"), {}), "/results"),
         "/results",
         "name");
 }
@@ -355,7 +355,7 @@ export func network(c as Client, networkId as int) as NetworkDetails {
  */
 export func networkAlternativeNames(c as Client, networkId as int) as list of string {
     return nodeFieldList(
-        apiGet($c, networkPath($networkId, "/alternative_names"), {}),
+        ensureList(apiGet($c, networkPath($networkId, "/alternative_names"), {}), "/results"),
         "/results",
         "name");
 }
@@ -382,7 +382,7 @@ export func networkImages(c as Client, networkId as int) as Images {
  *                 transport failure
  */
 export func keyword(c as Client, keywordId as int) as Keyword {
-    return keywordFrom(apiGet($c, keywordPath($keywordId, ""), {}), "");
+    return keywordFrom(ensureRecord(apiGet($c, keywordPath($keywordId, ""), {})), "");
 }
 
 /**
@@ -416,8 +416,8 @@ export func keywordMovies(c as Client, keywordId as int, page as int) as MoviePa
  * @throws {Error} kind "tmdb" on a blank or unknown id, or a transport failure
  */
 export func review(c as Client, reviewId as string) as Review {
-    def id as string init ensureToken($reviewId, "review id");
-    return reviewFrom(apiGet($c, "/3/review/" + $id, {}), "");
+    def id as string init pathSegment($reviewId, "review id");
+    return reviewFrom(ensureRecord(apiGet($c, "/3/review/" + $id, {})), "");
 }
 
 /**
@@ -429,7 +429,7 @@ export func review(c as Client, reviewId as string) as Review {
  * @throws {Error} kind "tmdb" on a blank or unknown id, or a transport failure
  */
 export func credit(c as Client, creditId as string) as CreditDetail {
-    def id as string init ensureToken($creditId, "credit id");
+    def id as string init pathSegment($creditId, "credit id");
     return creditDetailFrom(apiGet($c, "/3/credit/" + $id, localeParams($c)));
 }
 
@@ -446,7 +446,7 @@ export func credit(c as Client, creditId as string) as CreditDetail {
  *                 transport failure
  */
 export func find(c as Client, externalId as string, source as string) as FindResults {
-    def id as string init ensureToken($externalId, "external id");
+    def id as string init pathSegment($externalId, "external id");
     def named as string init strings.lower(ensureText($source, "external source"));
     if (not lists.contains(FIND_SOURCES, $named)) {
         raiseError("\"" + $source + "\" is not an external source - use one of the " +
@@ -525,36 +525,15 @@ func keywordPath(keywordId as int, suffix as string) {
 }
 
 /**
- * Refuse a string id that is unsafe to splice into a path.
- *
- * Review, credit and external ids go into the URL verbatim, so no
- * slashes, `..`, `?`, `#` or whitespace.
- *
- * @param value {string} the candidate id
- * @param what {string} what it identifies, for the message
- * @return {string} the trimmed id
- * @throws {Error} kind "tmdb" when the id is blank or carries a path character
- * @internal
- */
-func ensureToken(value as string, what as string) {
-    def id as string init ensureText($value, $what);
-    for (def bad in ["/", "..", "?", "#", " ", "\t", "\n", "\r"]) {
-        if (strings.contains($id, $bad)) {
-            raiseError("the " + $what + " must not contain \"" + $bad + "\", got \"" +
-                $id + "\"");
-        }
-    }
-    return $id;
-}
-
-/**
  * Fold a collection record.
  *
  * @param v {json.Value} the reply
  * @return {Collection} the folded collection
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func collectionFrom(v as json.Value) {
+    ensureRecord($v);
     return Collection{
         id: nodeInt($v, "/id"),
         name: nodeString($v, "/name"),
@@ -572,9 +551,11 @@ func collectionFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {CompanyDetails} the folded company
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func companyDetailsFrom(v as json.Value) {
+    ensureRecord($v);
     return CompanyDetails{
         id: nodeInt($v, "/id"),
         name: nodeString($v, "/name"),
@@ -593,9 +574,11 @@ func companyDetailsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {NetworkDetails} the folded network
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func networkDetailsFrom(v as json.Value) {
+    ensureRecord($v);
     return NetworkDetails{
         id: nodeInt($v, "/id"),
         name: nodeString($v, "/name"),
@@ -611,9 +594,11 @@ func networkDetailsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {CreditDetail} the folded credit
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func creditDetailFrom(v as json.Value) {
+    ensureRecord($v);
     return CreditDetail{
         id: nodeString($v, "/id"),
         creditKind: nodeString($v, "/credit_type"),
@@ -630,9 +615,11 @@ func creditDetailFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {FindResults} the folded results, split by kind
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func findResultsFrom(v as json.Value) {
+    ensureList($v, "/movie_results");
     return FindResults{
         movies: mediaItemsFrom($v, "/movie_results", MediaKind.Movie),
         shows: mediaItemsFrom($v, "/tv_results", MediaKind.Show),
@@ -647,9 +634,11 @@ func findResultsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {CollectionPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func collectionPageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of CollectionSummary init [];
     for (def i in 0..nodeLength($v, "/results")) {
         def ptr as string init itemPointer("/results", $i);
@@ -677,9 +666,11 @@ func collectionPageFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {CompanyPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func companyPageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of Company init [];
     for (def i in 0..nodeLength($v, "/results")) {
         $rows[] = companyFrom($v, itemPointer("/results", $i));
@@ -697,9 +688,11 @@ func companyPageFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {KeywordPage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func keywordPageFrom(v as json.Value) {
+    ensurePageReply($v);
     return KeywordPage{
         page: nodeInt($v, "/page"),
         totalPages: nodeInt($v, "/total_pages"),

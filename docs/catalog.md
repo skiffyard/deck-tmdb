@@ -122,5 +122,8 @@ The sources are `SOURCE_IMDB`, `SOURCE_TVDB`, `SOURCE_WIKIDATA`,
 `SOURCE_YOUTUBE`; TMDB's retired `freebase_mid`, `freebase_id` and
 `tvrage_id` are also accepted. Any other source throws.
 
+The id is trimmed and sent percent-encoded, so one with a space or a slash
+works too.
+
 The reverse lookup is `movieExternalIds`, `showExternalIds` or
 `personExternalIds`.

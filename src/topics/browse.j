@@ -144,7 +144,9 @@ export func trendingPeople(c as Client, window as string, page as int) as Person
  *   def names as map of string to string init tmdb.genreIndex(tmdb.movieGenres($c));
  */
 export func movieGenres(c as Client) as list of Genre {
-    return genresFrom(apiGet($c, "/3/genre/movie/list", localeParams($c)), "/genres");
+    return genresFrom(
+        ensureList(apiGet($c, "/3/genre/movie/list", localeParams($c)), "/genres"),
+        "/genres");
 }
 
 /**
@@ -158,7 +160,9 @@ export func movieGenres(c as Client) as list of Genre {
  * @throws {Error} kind "tmdb" on a transport failure
  */
 export func showGenres(c as Client) as list of Genre {
-    return genresFrom(apiGet($c, "/3/genre/tv/list", localeParams($c)), "/genres");
+    return genresFrom(
+        ensureList(apiGet($c, "/3/genre/tv/list", localeParams($c)), "/genres"),
+        "/genres");
 }
 
 /**
@@ -197,7 +201,9 @@ export func showCertifications(c as Client) as list of CertificationGroup {
  * @throws {Error} kind "tmdb" on a transport failure
  */
 export func providerRegions(c as Client) as list of Country {
-    return countriesFrom(apiGet($c, "/3/watch/providers/regions", localeParams($c)), "/results");
+    return countriesFrom(
+        ensureList(apiGet($c, "/3/watch/providers/regions", localeParams($c)), "/results"),
+        "/results");
 }
 
 /**
@@ -213,7 +219,9 @@ export func providerRegions(c as Client) as list of Country {
  */
 export func movieProviders(c as Client, watchRegion as string) as list of WatchProvider {
     return watchProvidersFrom(
-        apiGet($c, "/3/watch/providers/movie", providerParams($c, $watchRegion)),
+        ensureList(
+            apiGet($c, "/3/watch/providers/movie", providerParams($c, $watchRegion)),
+            "/results"),
         "/results");
 }
 
@@ -227,7 +235,9 @@ export func movieProviders(c as Client, watchRegion as string) as list of WatchP
  */
 export func showProviders(c as Client, watchRegion as string) as list of WatchProvider {
     return watchProvidersFrom(
-        apiGet($c, "/3/watch/providers/tv", providerParams($c, $watchRegion)),
+        ensureList(
+            apiGet($c, "/3/watch/providers/tv", providerParams($c, $watchRegion)),
+            "/results"),
         "/results");
 }
 
@@ -390,9 +400,11 @@ func changeParams(c as Client, startDate as string, endDate as string, page as i
  *
  * @param v {json.Value} the reply
  * @return {list of CertificationGroup} the folded systems
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func certificationsFrom(v as json.Value) {
+    ensureObject($v, "/certifications");
     def out as list of CertificationGroup init [];
     for (def region in nodeKeys($v, "/certifications")) {
         def ptr as string init "/certifications/" + pointerToken($region);
@@ -415,9 +427,11 @@ func certificationsFrom(v as json.Value) {
  *
  * @param v {json.Value} the reply
  * @return {ChangePage} the folded page
+ * @throws {TmdbError} kind "tmdb" when the reply has another shape
  * @internal
  */
 func changePageFrom(v as json.Value) {
+    ensurePageReply($v);
     def rows as list of ChangeEntry init [];
     for (def i in 0..nodeLength($v, "/results")) {
         def ptr as string init itemPointer("/results", $i);

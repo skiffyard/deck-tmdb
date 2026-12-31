@@ -128,6 +128,55 @@ func negativeBackoff() {
     withBackoff(client("t"), -1);
 }
 
+func testRequestTimeout() {
+    testing.assertEqual(client("t").requestTimeoutMs, DEFAULT_REQUEST_TIMEOUT_MS);
+    testing.assertEqual(withRequestTimeout(client("t"), 90000).requestTimeoutMs, 90000);
+    testing.assertEqual(
+        withRequestTimeout(client("t"), 0).requestTimeoutMs,
+        DEFAULT_REQUEST_TIMEOUT_MS);
+    testing.assertEqual(
+        withRequestTimeout(client("t"), math.MAX_INT).requestTimeoutMs,
+        math.MAX_INT);
+    testing.assertEqual(
+        withRequestTimeout(client("t"), 9223372036854).requestTimeoutMs,
+        9223372036854);
+    testing.assertThrows("negativeRequestTimeout", "tmdb");
+    testing.assertThrows("requestTimeoutPastTheRange", "tmdb");
+    # a field set by hand is checked before anything is sent
+    testing.assertThrows("requestTimeoutSetByHand", "tmdb");
+    testing.assertThrows("writeTimeoutSetByHand", "tmdb");
+}
+
+func negativeRequestTimeout() {
+    withRequestTimeout(client("t"), -1);
+}
+
+func requestTimeoutPastTheRange() {
+    withRequestTimeout(client("t"), 9223372036855);
+}
+
+func requestTimeoutSetByHand() {
+    def c as Client init unsendableClient();
+    $c.requestTimeoutMs = -5;
+    try {
+        call($c, "/3/x", {});
+    } catch (e) {
+        testing.assertContains($e.message, "request timeout");
+        throw $e;
+    }
+}
+
+func writeTimeoutSetByHand() {
+    def c as Client init unsendableClient();
+    $c.requestTimeoutMs = 9223372036855;
+    try {
+        callPost($c, "/4/x", json.map());
+    } catch (e) {
+        testing.assertContains($e.message, "request timeout");
+        throw $e;
+    }
+}
+
 func testRequestHeadersCarryTheActiveToken() {
     def headers as map of string to string init requestHeaders(client("app"));
     testing.assertEqual($headers["Accept"], "application/json");
@@ -273,6 +322,21 @@ func testEnsurePathRefusesUnsafePaths() {
     testing.assertThrows("pathWithQuery", "tmdb");
     testing.assertThrows("pathWithFragment", "tmdb");
     testing.assertThrows("pathWithSpace", "tmdb");
+    testing.assertThrows("pathWithAnEncodedSlash", "tmdb");
+    testing.assertThrows("pathWithAnEncodedDot", "tmdb");
+    testing.assertThrows("pathWithABackslash", "tmdb");
+}
+
+func pathWithAnEncodedSlash() {
+    ensurePath("/3/review/x%2Faccount");
+}
+
+func pathWithAnEncodedDot() {
+    ensurePath("/3/%2e%2E/4/account");
+}
+
+func pathWithABackslash() {
+    ensurePath('/3/x\y');
 }
 
 func blankPath() {
@@ -584,6 +648,45 @@ func testARefusalIsATmdbError() {
     }
 }
 
+# The transport's generic kinds pass on, the request in front of the message.
+func testRethrownKeepsTheGenericKinds() {
+    for (def kind in ["limit", "timeout", "closed", "cancelled"]) {
+        try {
+            rethrown("GET /3/x", $kind, "why");
+            throw Error{kind: "missed", message: "rethrown did not throw"};
+        } catch (e) {
+            testing.assertEqual($e.kind, $kind);
+            testing.assertEqual($e.message, "GET /3/x failed: why");
+        }
+    }
+    testing.assertThrows("rethrowAnHttpError", "tmdb");
+}
+
+func rethrowAnHttpError() {
+    rethrown("GET /3/x", "http", "malformed");
+}
+
+func testDecodeBodyKeepsTheNestingLimit() {
+    testing.assertThrows("decodeADeepBody", "limit");
+}
+
+func decodeADeepBody() {
+    decodeBody(strings.replicate("[", 20000) + strings.replicate("]", 20000), "GET /3/x");
+}
+
+# TMDB's text reaches a terminal or a log as one short line.
+func testStatusMessageIsCleaned() {
+    def said as string init statusMessage(json.encode(json.set(
+        json.map(),
+        "/status_message",
+        "no\u001b[2J\r\nforged: line\u0085" + strings.replicate("ä", 300000))));
+    testing.assertEqual($said[..22], "no [2J forged: line ää");
+    testing.assertEqual(len($said), 303);
+    testing.assertFalse(regex.matches('\p{Cc}', $said));
+    # nothing but control characters is no message
+    testing.assertEqual(statusMessage('{"status_message": "\u0007"}'), "");
+}
+
 func testDecodeBodyNamesTheRequest() {
     testing.assertThrows("decodeGarbage", "tmdb");
 }
@@ -776,7 +879,7 @@ func testAnUnreachableServerIsANetError() {
     def r as rest.Client init rest.client("http://127.0.0.1:1");
     $r.options = requestPolicy(client("eyJhbGciOiJIUzI1NiJ9.token"));
     try {
-        runGet($r, "/3/movie/550", {}, "http://127.0.0.1:1/3/movie/550");
+        runGet($r, "/3/movie/550", {}, "http://127.0.0.1:1/3/movie/550", 60000, true);
         throw Error{kind: "missed", message: "runGet did not throw"};
     } catch (e) {
         testing.assertEqual($e.kind, "net");
@@ -803,7 +906,7 @@ func getFrom(status as int, body as bytes) {
     def r as rest.Client init rest.client("http://" + httpd.address($srv));
     def reply as rest.Response;
     try {
-        $reply = runGet($r, "/3/movie/550", {"page": "1"}, "http://x/3/movie/550");
+        $reply = runGet($r, "/3/movie/550", {"page": "1"}, "http://x/3/movie/550", 60000, true);
     } catch (e) {
         task.wait($t);
         httpd.shutdown($srv);
@@ -906,47 +1009,147 @@ func retryingClient(a as Answering) {
     return $r;
 }
 
+/**
+ * Send a write to a server.
+ *
+ * @param a {Answering} the server
+ * @param method {string} the HTTP method
+ * @return {rest.Response} the reply
+ */
+func writeTo(a as Answering, method as string) {
+    return exchangeRetrying(retryingClient($a), $method, "/4/list", {}, '{}', 60000, false);
+}
+
+/**
+ * GET from a server.
+ *
+ * @param a {Answering} the server
+ * @param repeatable {bool} whether a 5xx is retried
+ * @return {rest.Response} the reply
+ */
+func getOf(a as Answering, repeatable as bool) {
+    return runGet(retryingClient($a), "/3/x", {}, "http://x", 60000, $repeatable);
+}
+
 # A write that failed on a 5xx may have taken effect, so it is sent once.
 func testWritesAreNotRetriedOnServerErrors() {
     for (def method in ["POST", "PUT", "DELETE"]) {
         def a as Answering init answering([502, 200], "");
-        def reply as rest.Response init exchangeWrite(
-            retryingClient($a),
-            $method,
-            "/4/list",
-            {},
-            '{}');
-        testing.assertEqual($reply.status, 502);
+        testing.assertEqual(writeTo($a, $method).status, 502);
         testing.assertEqual(stopAnswering($a), 1);
     }
 }
 
 func testGetIsRetriedOnServerErrors() {
     def a as Answering init answering([502, 503, 200], "");
-    testing.assertEqual(runGet(retryingClient($a), "/3/x", {}, "http://x").status, 200);
+    testing.assertEqual(getOf($a, true).status, 200);
     testing.assertEqual(stopAnswering($a), 3);
 }
 
 # TMDB did not process a request it answered with 429.
 func testWritesAreRetriedWhenThrottled() {
     def a as Answering init answering([429, 429, 200], "0");
-    testing.assertEqual(exchangeWrite(retryingClient($a), "POST", "/4/list", {}, '{}').status, 200);
+    testing.assertEqual(writeTo($a, "POST").status, 200);
     testing.assertEqual(stopAnswering($a), 3);
     # the budget runs out, and a 5xx after a 429 ends it
     $a = answering([429], "");
-    testing.assertEqual(exchangeWrite(retryingClient($a), "POST", "/4/list", {}, '{}').status, 429);
+    testing.assertEqual(writeTo($a, "POST").status, 429);
     testing.assertEqual(stopAnswering($a), 3);
     $a = answering([429, 500, 200], "");
-    testing.assertEqual(exchangeWrite(retryingClient($a), "POST", "/4/list", {}, '{}').status, 500);
+    testing.assertEqual(writeTo($a, "POST").status, 500);
     testing.assertEqual(stopAnswering($a), 2);
 }
 
 func testWriteDelay() {
-    testing.assertEqual(writeDelayMs({}, 0, 500), 500);
-    testing.assertEqual(writeDelayMs({}, 2, 500), 2000);
-    testing.assertEqual(writeDelayMs({}, 60, 500), 30000);
-    testing.assertEqual(writeDelayMs({"retry-after": "3"}, 0, 500), 3000);
-    testing.assertEqual(writeDelayMs({"retry-after": "0"}, 0, 500), 500);
-    testing.assertEqual(writeDelayMs({"retry-after": "99999999999999999999"}, 0, 500), 30000);
-    testing.assertEqual(writeDelayMs({"retry-after": "soon"}, 0, 500), 500);
+    testing.assertEqual(retryDelayMs({}, 0, 500), 500);
+    testing.assertEqual(retryDelayMs({}, 2, 500), 2000);
+    testing.assertEqual(retryDelayMs({}, 60, 500), 30000);
+    testing.assertEqual(retryDelayMs({"retry-after": "3"}, 0, 500), 3000);
+    testing.assertEqual(retryDelayMs({"retry-after": "0"}, 0, 500), 500);
+    testing.assertEqual(retryDelayMs({"retry-after": "99999999999999999999"}, 0, 500), 30000);
+    testing.assertEqual(retryDelayMs({"retry-after": "soon"}, 0, 500), 500);
+}
+
+# A GET that writes (clearing a list) keeps to the rule of the writes.
+func testAGetThatWritesIsNotRetriedOnServerErrors() {
+    def a as Answering init answering([502, 200], "");
+    testing.assertEqual(getOf($a, false).status, 502);
+    testing.assertEqual(stopAnswering($a), 1);
+    $a = answering([429, 200], "0");
+    testing.assertEqual(getOf($a, false).status, 200);
+    testing.assertEqual(stopAnswering($a), 2);
+}
+
+/**
+ * GET from a server that sends one byte of its reply every 20 ms and never
+ * ends it.
+ *
+ * @param idleMs {int} the idle timeout
+ * @param deadlineMs {int} the whole-request deadline
+ * @return {TmdbError} the kind and message of the failure
+ */
+func trickled(idleMs as int, deadlineMs as int) {
+    def srv as net.Listener init net.listen("127.0.0.1:0");
+    def t as task of null init spawn {
+        def conn as net.Conn init net.accept($srv);
+        try {
+            net.writeBytes(
+                $conn,
+                encoding.encode("utf-8", "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n"));
+            for (def i in 0..500) {
+                net.writeBytes($conn, encoding.encode("utf-8", " "));
+                time.sleep(time.fromMilliseconds(20));
+            }
+        } catch (e) {
+            # the client gave up
+            testing.assertContains(["net", "closed"], $e.kind);
+        }
+        net.close($conn);
+        return null;
+    };
+    def r as rest.Client init rest.client("http://" + net.address($srv));
+    $r.options = requestPolicy(withTimeout(client("eyJ"), $idleMs));
+    def out as TmdbError;
+    try {
+        runGet($r, "/3/x", {}, "http://x/3/x", $deadlineMs, true);
+    } catch (e) {
+        $out.kind = $e.kind;
+        $out.message = $e.message;
+    }
+    task.wait($t);
+    net.close($srv);
+    return $out;
+}
+
+func testATricklingReplyEndsAtTheDeadline() {
+    def started as time.Time init time.now();
+    def e as TmdbError init trickled(5000, 200);
+    testing.assertEqual($e.kind, "timeout");
+    testing.assertEqual($e.message, "GET http://x/3/x failed: no complete reply within 200 ms");
+    # the socket is closed with it, or the server would write for 10 s
+    testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 5000);
+}
+
+func testAnIdleTimeoutKeepsItsKind() {
+    def e as TmdbError init trickled(5, 60000);
+    testing.assertEqual($e.kind, "timeout");
+    testing.assertContains($e.message, "GET http://x/3/x failed: ");
+}
+
+func testACancelledTaskKeepsItsKind() {
+    def a as Answering init answering([429], "20");
+    def r as rest.Client init retryingClient($a);
+    def t as task of null init spawn {
+        runGet($r, "/3/x", {}, "http://x", 60000, true);
+        return null;
+    };
+    time.sleep(time.fromMilliseconds(100));
+    task.cancel($t);
+    try {
+        task.wait($t);
+        throw Error{kind: "missed", message: "the task was not cancelled"};
+    } catch (e) {
+        testing.assertEqual($e.kind, "cancelled");
+    }
+    testing.assertEqual(stopAnswering($a), 1);
 }
